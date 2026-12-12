@@ -1,0 +1,23 @@
+// PaiFai on Cloudflare Workers. `npx wrangler deploy` (or the dashboard's GitHub import)
+// creates the D1 database and the R2 bucket by itself on the first deploy.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "paifai",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./banner",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/photos/*", "/members/*"]
+  },
+  "d1_databases": [{ "binding": "DB" }],
+  "r2_buckets": [{ "binding": "FILES" }],
+  // keeps link imports flowing and runs the auto ones (free plan: 5 cron triggers per account)
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": {
+    // how often screens ask for changes, in ms. Free plan = 100,000 requests a day:
+    // 3000 is about 10 hours of six screens + one admin. On Workers Paid use 1000.
+    "POLL_MS": "3000"
+  },
+  "observability": { "enabled": true }
+}

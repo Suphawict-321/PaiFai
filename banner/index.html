@@ -810,12 +810,13 @@
     // per server, and six screens holding one each would lock out the admin.
     // Only a top-level screen reports itself; preview iframes stay anonymous.
     var id = window.top === window ? (screen === "main" ? "main" : "side" + sideN) : "";
-    var seen = null, token = null;
+    var seen = null, token = null, every = 1000;
     (function poll() {
       fetch("/api/version?screen=" + id, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j.poll) every = j.poll;     // the server says how often (slower on Cloudflare's free plan)
         if (token === null) token = j.reload; else if (j.reload !== token) return location.reload();
         if (j.version !== seen) { seen = j.version; load(); }
-      }).catch(function () {}).then(function () { setTimeout(poll, 1000); });
+      }).catch(function () {}).then(function () { setTimeout(poll, every); });
     })();
   }
 })();

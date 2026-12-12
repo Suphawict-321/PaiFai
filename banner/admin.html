@@ -8,6 +8,7 @@
 <script src="settings.js"></script>
 <script src="team.js"></script>
 <script src="team-editor.js"></script>
+<script src="backup-zip.js"></script>
 <style>
   :root {
     --bg: #110f17; --panel: #1a1723; --line: #2c2838; --text: #ece9f3; --muted: #9a94ab;
@@ -273,7 +274,7 @@
   addEventListener("message", function (e) { if (e.data && e.data.type === "ready" && draft) postPreview(e.source); });
 
   /* ================= server ================= */
-  var PIN_KEY = "banner-admin-pin", pinOn = false;
+  var PIN_KEY = "banner-admin-pin", pinOn = false, cloud = false, master = false;
   var SIDE_ED = {};   // small screens: "side" (all alike) and side1..side5 (one by one)
   ["side", "side1", "side2", "side3", "side4", "side5"].forEach(function (k) { SIDE_ED[k] = TeamEditor.create(k); });
   var EDITORS = [TeamEditor.create("team"), TeamEditor.create("hero")].concat(Object.keys(SIDE_ED).map(function (k) { return SIDE_ED[k]; }));
@@ -312,7 +313,8 @@
   }
   function ensureAuth() {
     return fetch("/api/auth").then(function (r) { return r.json(); }).then(function (j) {
-      pinOn = j.required;
+      pinOn = j.required; cloud = !!j.cloud; master = !!j.master;
+      if (cloud && !j.ready) toast("ยังไม่ได้ตั้ง ADMIN_PIN ใน Cloudflare ตอนนี้แก้อะไรไม่ได้", true);
       if (!pinOn) return;
       return tryPin(localStorage.getItem(PIN_KEY)).then(function (ok) { if (!ok) return askPin(); });
     });
@@ -355,13 +357,13 @@
     return api("PATCH", "/api/settings", { live: patch }).catch(function (e) { toast("ส่งขึ้นจอไม่สำเร็จ: " + e.message, true); });
   }
   var SCREEN_NAMES = { main: "จอใหญ่", side1: "จอเล็ก 1", side2: "จอเล็ก 2", side3: "จอเล็ก 3", side4: "จอเล็ก 4", side5: "จอเล็ก 5" };
-  function isOn(id) { return status[id] != null && status[id] < 4; }
+  function isOn(id) { return status[id] != null && status[id] < (status._online || 4); }
   function pollStatus() {
     fetch("/api/status").then(function (r) { return r.json(); }).then(function (j) {
       status = j;
       $("online").innerHTML = "จอออนไลน์ <b>" + BS.SCREEN_IDS.filter(isOn).length + "/6</b>";
       document.querySelectorAll("[data-screen]").forEach(function (i) { i.className = isOn(i.dataset.screen) ? "on" : ""; });
-    }).catch(function () { $("online").textContent = "ติดต่อโปรแกรมไม่ได้"; }).then(function () { setTimeout(pollStatus, 2000); });
+    }).catch(function () { $("online").textContent = "ติดต่อโปรแกรมไม่ได้"; }).then(function () { setTimeout(pollStatus, status._poll || 2000); });
   }
   function reloadScreen(id) {
     api("POST", "/api/reload?screen=" + id).then(function () { toast("สั่งรีเฟรช" + (id === "all" ? "ทุกจอ" : SCREEN_NAMES[id]) + "แล้ว"); });
@@ -422,6 +424,11 @@
   }
   function downloadBackup() {
     toast("กำลังเตรียมไฟล์สำรอง...");
+    if (cloud) return BackupZip.make().then(function (out) {
+      var a = el("a", { href: URL.createObjectURL(out.blob), download: out.name });
+      document.body.appendChild(a); a.click(); a.remove();
+      toast("ดาวน์โหลด " + out.name + " แล้ว");
+    }).catch(function (e) { toast("สำรองไม่สำเร็จ: " + e.message, true); });
     fetch("/api/backup", { headers: pinHeader() }).then(function (r) {
       if (!r.ok) return r.json().then(function (j) { if (j.pin) askPin(j.error); throw new Error(j.error); });
       var name = (/filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "") || [])[1] || "paifai-backup.zip";
@@ -438,14 +445,20 @@
     f.onchange = function () {
       var file = f.files[0]; f.value = ""; f.accept = "image/*";
       if (!file) return;
-      if (!confirm("นำเข้า \"" + file.name + "\"?\n\nค่าทั้งหมดและรูปในไฟล์จะขึ้นจอทันที\n(ค่าปัจจุบันถูกเก็บสำรองไว้ในโฟลเดอร์ backups ก่อน)")) return;
+      if (!confirm("นำเข้า \"" + file.name + "\"?\n\nค่าทั้งหมดและรูปในไฟล์จะขึ้นจอทันที\n" + (cloud
+        ? "(ค่าปัจจุบันยังเรียกคืนได้จากประวัติการเผยแพร่)" : "(ค่าปัจจุบันถูกเก็บสำรองไว้ในโฟลเดอร์ backups ก่อน)"))) return;
       toast("กำลังนำเข้า...");
-      fetch("/api/restore", { method: "POST", body: file, headers: pinHeader() }).then(function (r) { return r.json().then(function (j) {
-        if (!r.ok) { if (j.pin) askPin(j.error); throw new Error(j.error); }
+      var sent = cloud
+        ? BackupZip.restore(file, pinHeader).then(function (j) { return api("PUT", "/api/settings", j.settings).then(function () { return j; }); })
+        : fetch("/api/restore", { method: "POST", body: file, headers: pinHeader() }).then(function (r) { return r.json().then(function (j) {
+            if (!r.ok) { if (j.pin) askPin(j.error); throw new Error(j.error); }
+            return j;
+          }); });
+      sent.then(function (j) {
         localStorage.removeItem(KEY);
         toast("นำเข้าแล้ว: รูปสไลด์ " + j.photos + " รูป, สมาชิก " + j.members + " รูป");
         setTimeout(function () { location.reload(); }, 1500);
-      }); }).catch(function (e) { toast("นำเข้าไม่สำเร็จ: " + e.message, true); });
+      }).catch(function (e) { toast("นำเข้าไม่สำเร็จ: " + e.message, true); });
     };
     f.click();
   }
@@ -505,19 +518,21 @@
       var p2 = el("input", { type: "password", inputmode: "numeric", placeholder: "พิมพ์ซ้ำ", maxLength: 12 });
       var pinCard = el("div", { className: "card" }, [
         el("h3", {}, ["รหัส PIN หลังบ้าน", el("small", {}, [pinOn ? "เปิดใช้อยู่" : "ยังไม่ได้ตั้ง"])]),
-        el("p", { className: "hint", style: "margin:0 0 10px" }, ["ตั้งแล้ว ใครจะแก้ไขต้องใส่ PIN ก่อน (จอแสดงผลไม่ต้องใช้) · ลืม PIN: ลบไฟล์ pin.json ในโฟลเดอร์ banner"]),
+        el("p", { className: "hint", style: "margin:0 0 10px" }, [cloud
+          ? "ใครจะแก้ไขต้องใส่ PIN ก่อน (จอแสดงผลไม่ต้องใช้) · ADMIN_PIN ที่ตั้งใน Cloudflare ใช้ได้เสมอ ลืม PIN ก็ใช้ตัวนั้นแทน"
+          : "ตั้งแล้ว ใครจะแก้ไขต้องใส่ PIN ก่อน (จอแสดงผลไม่ต้องใช้) · ลืม PIN: ลบไฟล์ pin.json ในโฟลเดอร์ banner"]),
         el("div", { className: "inrow", style: "margin-bottom:8px" }, [p1, p2]),
         el("div", { className: "grid2" }, [
           el("button", { className: "btn", on: { click: function () {
             if (!/^\d{4,12}$/.test(p1.value)) return toast("PIN ต้องเป็นตัวเลข 4-12 หลัก", true);
             if (p1.value !== p2.value) return toast("PIN สองช่องไม่ตรงกัน", true);
             var v = p1.value;
-            api("POST", "/api/pin", { pin: v }).then(function () { localStorage.setItem(PIN_KEY, v); pinOn = true; renderPanel(); toast("ตั้ง PIN แล้ว"); });
+            api("POST", "/api/pin", { pin: v }).then(function (j) { localStorage.setItem(PIN_KEY, v); pinOn = j.required !== false; renderPanel(); toast("ตั้ง PIN แล้ว"); });
           } } }, [pinOn ? "เปลี่ยน PIN" : "ตั้ง PIN"]),
           pinOn ? el("button", { className: "btn", on: { click: function () {
-            if (!confirm("เอา PIN ออก? ทุกคนใน Wi-Fi เดียวกันจะแก้หลังบ้านได้")) return;
-            api("POST", "/api/pin", { pin: "" }).then(function () { localStorage.removeItem(PIN_KEY); pinOn = false; renderPanel(); toast("เอา PIN ออกแล้ว"); });
-          } } }, ["เอา PIN ออก"]) : null
+            if (!confirm(master ? "เลิกใช้ PIN นี้? หลังจากนี้ต้องใช้ ADMIN_PIN ที่ตั้งใน Cloudflare" : "เอา PIN ออก? ทุกคนใน Wi-Fi เดียวกันจะแก้หลังบ้านได้")) return;
+            api("POST", "/api/pin", { pin: "" }).then(function (j) { localStorage.removeItem(PIN_KEY); pinOn = !!j.required; renderPanel(); toast(master ? "กลับไปใช้ ADMIN_PIN แล้ว" : "เอา PIN ออกแล้ว"); });
+          } } }, [master ? "กลับไปใช้ ADMIN_PIN" : "เอา PIN ออก"]) : null
         ])
       ]);
       var backupCard = el("div", { className: "card" }, [
@@ -913,8 +928,10 @@
     });
     return added;
   }
+  var watchEvery = 3000;
   function watchServer() {
     fetch("/api/version").then(function (r) { return r.json(); }).then(function (j) {
+      watchEvery = Math.max(3000, j.poll || 0);
       var was = serverVersion;
       serverVersion = j.version;
       if (was === null || was === j.version) return;
@@ -926,7 +943,7 @@
         if (tab === "photos" && !typing) refreshFiles().then(function () { renderPanel(); });
         toast("มีรูปใหม่จากลิงก์ " + n + " รูป ขึ้นจอแล้ว");
       });
-    }).catch(function () {}).then(function () { setTimeout(watchServer, 3000); });
+    }).catch(function () {}).then(function () { setTimeout(watchServer, watchEvery); });
   }
 
   /* ================= uploads ================= */

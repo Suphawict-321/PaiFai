@@ -1,4 +1,5 @@
 // Every menu of the PaiFai back office, run against a throwaway copy on port 8094.
+// TARGET=cloud runs the same tests against the Cloudflare Worker (wrangler dev) instead.
 const { defineConfig } = require("@playwright/test");
 
 module.exports = defineConfig({

@@ -1,0 +1,13 @@
+# never served from Cloudflare: server code, local data, and folders the Worker serves from R2
+.assetsignore
+*.py
+__pycache__
+start.command
+tools
+settings.json
+pin.json
+imports.json
+backups
+photos
+members
+แผนหลังบ้าน.md

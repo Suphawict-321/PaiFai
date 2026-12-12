@@ -18,3 +18,8 @@ e2e/node_modules/
 e2e/.sandbox/
 e2e/test-results/
 e2e/report/
+
+# Cloudflare
+node_modules/
+.wrangler/
+.dev.vars

@@ -15,4 +15,8 @@ s["photos"] = []; s.setdefault("members", {})["list"] = []; s["looks"] = []
 json.dump(s, open(p, "w", encoding="utf-8"), ensure_ascii=False)
 PY
 mkdir -p .sandbox/fixtures && cp fixtures/web-*.png fixtures/tiny.png fixtures/gallery.html .sandbox/fixtures/
+if [ "$TARGET" = "cloud" ]; then   # the Cloudflare Worker, run locally by wrangler
+  rm -rf .wrangler-state
+  exec ../node_modules/.bin/wrangler dev -c wrangler.e2e.jsonc --port 8094 --persist-to .wrangler-state --show-interactive-dev-session=false
+fi
 cd .sandbox && exec env PORT=8094 python3 server.py
