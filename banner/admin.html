@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>หลังบ้าน · PaiFai</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<script src="settings.js"></script>
+<script src="team.js"></script>
+<script src="team-editor.js"></script>
+<style>
+  :root {
+    --bg: #110f17; --panel: #1a1723; --line: #2c2838; --text: #ece9f3; --muted: #9a94ab;
+    --accent: #ff6ec7; --accent2: #7b5cff; --ok: #5fdca8; --warn: #ffc65c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 500 15px/1.5 'Mitr', system-ui, sans-serif; display: flex; flex-direction: column; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: #15121d; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 700; }
+  header h1 small { color: var(--muted); font-weight: 500; font-size: 14px; margin-left: 6px; }
+  .status { font-size: 13px; padding: 3px 12px; border-radius: 999px; background: #1f3b31; color: var(--ok); }
+  .status.dirty { background: #3d3218; color: var(--warn); }
+  .spacer { flex: 1; }
+  .bright { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+  .bright b { color: var(--text); min-width: 40px; }
+  .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 8px 16px; }
+  .btn:hover { border-color: #4a4460; }
+  .btn.primary { background: linear-gradient(90deg, var(--accent), var(--accent2)); border: 0; color: #fff; font-weight: 700; padding: 9px 22px; }
+  .btn.primary:disabled { opacity: .35; cursor: default; }
+  .btn.small { padding: 4px 10px; font-size: 13px; border-radius: 8px; }
+
+  .wrap { flex: 1; display: flex; min-height: 0; }
+  aside { width: 470px; flex: none; display: flex; border-right: 1px solid var(--line); min-height: 0; }
+  nav { width: 96px; flex: none; border-right: 1px solid var(--line); padding: 10px 8px; display: flex; flex-direction: column; gap: 4px; }
+  nav button { background: none; border: 0; border-radius: 10px; padding: 10px 4px; color: var(--muted); font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav button span { font-size: 20px; }
+  nav button.on { background: var(--panel); color: var(--text); }
+  .panel { flex: 1; overflow-y: auto; padding: 18px 18px 40px; }
+  .panel h2 { font-size: 17px; margin: 0 0 4px; }
+  .panel .lead { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+  .field input[type=text], .field input[type=number], select {
+    width: 100%; background: #0d0b12; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; outline: none;
+  }
+  .field input[type=text]:focus, select:focus { border-color: var(--accent2); }
+  .rangeRow { display: flex; align-items: center; gap: 12px; }
+  .rangeRow input { flex: 1; accent-color: var(--accent); }
+  .rangeRow b { min-width: 64px; text-align: right; font-size: 14px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; margin-bottom: 14px; }
+  .toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 15px; display: flex; justify-content: space-between; align-items: baseline; }
+  .card h3 small { color: var(--muted); font-weight: 500; font-size: 12px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .chip { background: #0d0b12; border: 2px solid transparent; border-radius: 10px; padding: 8px 4px 4px; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+  .chip.on { border-color: var(--accent); }
+  .chip em { font-style: normal; font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .theme { border: 2px solid transparent; border-radius: 12px; padding: 0; overflow: hidden; background: var(--panel); text-align: left; }
+  .theme.on { border-color: var(--accent); }
+  .theme .sw { height: 70px; position: relative; }
+  .theme .bar { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 6px; border-radius: 3px; }
+  .theme div.n { padding: 6px 10px; font-size: 13px; }
+
+  .drop { border: 2px dashed #3a3450; border-radius: 14px; padding: 22px; text-align: center; color: var(--muted); margin-bottom: 14px; cursor: pointer; }
+  .drop.over { border-color: var(--accent); color: var(--text); background: #1d1626; }
+  .drop b { color: var(--text); }
+  .notice { background: #1d1a2a; border: 1px solid #3a3450; border-radius: 12px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+  .notice span { flex: 1; }
+  .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pcard { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .pcard.hidden img { opacity: .25; }
+  .pcard img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #0d0b12; }
+  .pcard .tools { display: flex; gap: 4px; padding: 6px; align-items: center; }
+  .pcard select { padding: 3px 4px; font-size: 12px; border-radius: 6px; flex: 1; min-width: 0; }
+  .pcard .capin { display: block; width: calc(100% - 12px); margin: 0 6px 6px; box-sizing: border-box; background: #0d0b12; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font-size: 12px; }
+  .subtabs { margin-bottom: 14px; }
+  .src { background: #0d0b12; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; font-size: 13px; }
+  .src .u { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; margin: 2px 0 6px; }
+  .src .st { margin-bottom: 8px; }
+  .src .st.err { color: #ff7a8f; }
+  .src .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .src .row input[type=number] { width: 56px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; }
+  .icon { background: #0d0b12; border: 1px solid var(--line); border-radius: 6px; width: 28px; height: 26px; padding: 0; font-size: 13px; flex: none; }
+  .icon:hover { border-color: var(--accent); }
+  .mrow { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px; margin-bottom: 6px; }
+  .mrow img { width: 42px; height: 56px; object-fit: cover; border-radius: 6px; flex: none; }
+  .mrow .no { width: 22px; text-align: center; color: var(--muted); font-size: 13px; flex: none; }
+  .mrow input { flex: 1; min-width: 0; background: #0d0b12; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .seg button { background: #0d0b12; border: 2px solid var(--line); border-radius: 10px; padding: 8px 4px; font-size: 13px; }
+  .seg button.on { border-color: var(--accent); background: #2a1730; }
+  .lives { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 16px; }
+  .lives button { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 10px 2px 8px; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .lives button span { font-size: 18px; line-height: 1; }
+  .lives button.on { border-color: var(--accent); background: #2a1730; box-shadow: 0 0 16px rgba(255,110,199,.35); }
+  .lives button.on.black { border-color: #fff; }
+  .scr { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .scr div { background: #0d0b12; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .scr i { width: 8px; height: 8px; border-radius: 50%; background: #5a5468; flex: none; }
+  .scr i.on { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+  .scr button { margin-left: auto; background: none; border: 0; color: var(--muted); padding: 0 2px; font-size: 14px; }
+  .scr button:hover { color: var(--text); }
+  textarea { width: 100%; background: #0d0b12; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; outline: none; resize: vertical; font: inherit; color: inherit; }
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .pick button { padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #0d0b12; }
+  .pick button.on { border-color: var(--accent); }
+  .pick img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+  .now { background: #0d0b12; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .now b { font-size: 16px; }
+  .now small { display: block; color: var(--muted); font-size: 12px; }
+  .navrow { display: flex; gap: 6px; }
+  .navrow .btn { flex: 1; padding: 7px 6px; font-size: 13px; }
+  .arow { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 6px; display: grid; grid-template-columns: 96px 1fr; gap: 6px; }
+  .arow.cur { border-color: var(--accent); }
+  .arow input { min-width: 0; background: #0d0b12; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; color-scheme: dark; }
+  .arow .tools { display: flex; gap: 4px; justify-content: flex-end; }
+  .online { font-size: 13px; color: var(--muted); }
+  .online b { color: var(--ok); }
+  #lock { position: fixed; inset: 0; z-index: 1000; background: rgba(10,8,16,.97); display: none; align-items: center; justify-content: center; }
+  #lock.on { display: flex; }
+  #lock form { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 28px; width: 320px; text-align: center; }
+  #lock h2 { margin: 0 0 4px; font-size: 20px; }
+  #lock input { width: 100%; text-align: center; font-size: 26px; letter-spacing: 8px; background: #0d0b12; border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 16px 0 10px; outline: none; }
+  #lock .err { color: #ff7a8f; font-size: 13px; min-height: 20px; }
+  .hrow { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .hrow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hrow time { color: var(--muted); white-space: nowrap; }
+  .look { display: flex; align-items: center; gap: 8px; background: #0d0b12; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; margin-bottom: 6px; }
+  .look i { width: 34px; height: 24px; border-radius: 6px; flex: none; }
+  .look span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inrow { display: flex; gap: 6px; }
+  .inrow input { flex: 1; min-width: 0; background: #0d0b12; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  main { flex: 1; overflow-y: auto; padding: 16px 22px 30px; min-width: 0; }
+  main .lbl { font-size: 13px; color: var(--muted); margin: 0 0 6px; display: flex; justify-content: space-between; }
+  .frame { position: relative; overflow: hidden; background: #000; border-radius: 8px; }
+  .frame iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .row { display: flex; gap: 14px; margin-top: 16px; }
+  .row > div { flex: 1; }
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px); background: #262036; border: 1px solid #3a3450; padding: 10px 20px; border-radius: 12px; opacity: 0; transition: .25s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.err { border-color: #ff5f7a; }
+  header { flex-wrap: wrap; }
+  .status, .online, .bright { white-space: nowrap; }
+  /* phone / narrow: controls only, no preview (six 4K previews are too heavy for a phone) */
+  @media (max-width: 900px) {
+    header { gap: 10px; padding: 10px 12px; }
+    header .spacer { display: none; }
+    .bright { order: 5; width: 100%; }
+    .wrap { flex-direction: column; }
+    aside { width: 100%; border-right: 0; flex: 1; }
+    nav { width: 74px; }
+    main { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>PaiFai <small>หลังบ้าน</small></h1>
+  <span class="status" id="status">ตรงกับจอแล้ว</span>
+  <span class="online" id="online"></span>
+  <div class="spacer"></div>
+  <label class="bright" title="มีผลกับทุกจอทันที ไม่ต้องกดเผยแพร่">☀ ความสว่าง (สด)
+    <input type="range" id="bright" min="0.3" max="1" step="0.01"><b id="brightVal"></b></label>
+  <button class="btn" id="revert">ยกเลิกการแก้</button>
+  <button class="btn primary" id="publish">เผยแพร่ขึ้นจอ</button>
+</header>
+<div class="wrap">
+  <aside>
+    <nav id="nav"></nav>
+    <div class="panel" id="panel"></div>
+  </aside>
+  <main id="preview">
+    <div class="lbl"><span>พรีวิว (ค่าที่กำลังแก้ ยังไม่ขึ้นจอจริงจนกว่าจะกดเผยแพร่)</span><a href="./" target="_blank" style="color:var(--accent)">เปิดจอจริงทั้งหมด ↗</a></div>
+  </main>
+</div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<div class="toast" id="toast"></div>
+<div id="lock"><form id="lockForm">
+  <h2>🔒 หลังบ้านล็อกอยู่</h2>
+  <div class="hint">ใส่ PIN เพื่อแก้ไข</div>
+  <input id="lockPin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+  <div class="err" id="lockErr"></div>
+  <button class="btn primary" style="width:100%">ปลดล็อก</button>
+</form></div>
+
+<script>
+(function () {
+  "use strict";
+  var BS = window.BannerSettings;
+  document.head.appendChild(document.createElement("style")).textContent = BS.TEXT_CSS + TeamKit.CSS;
+  var KEY = "banner-admin-draft";
+  var pub, draft, tab = "live", files = { photos: [], members: [] }, status = {};
+  var $ = function (id) { return document.getElementById(id); };
+  var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
+
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    for (var k in attrs || {}) {
+      if (k === "on") for (var ev in attrs.on) e.addEventListener(ev, attrs.on[ev]);
+      else if (k === "style") e.style.cssText = attrs.style;
+      else if (k in e) e[k] = attrs[k];
+      else e.setAttribute(k, attrs[k]);
+    }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function toast(msg, err) {
+    var t = $("toast"); t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
+    clearTimeout(t._h); t._h = setTimeout(function () { t.className = "toast"; }, 2600);
+  }
+
+  /* ================= draft state ================= */
+  function get(path) { return path.split(".").reduce(function (o, k) { return o[k]; }, draft); }
+  function set(path, v, rerender) {
+    var ks = path.split("."), o = draft;
+    for (var i = 0; i < ks.length - 1; i++) o = o[ks[i]];
+    o[ks[ks.length - 1]] = v;
+    changed();
+    if (rerender) renderPanel();
+  }
+  function changed() {
+    localStorage.setItem(KEY, JSON.stringify(draft));
+    var dirty = JSON.stringify(draft) !== JSON.stringify(pub);
+    $("status").textContent = dirty ? "มีการแก้ไขที่ยังไม่เผยแพร่" : "ตรงกับจอแล้ว";
+    $("status").classList.toggle("dirty", dirty);
+    $("publish").disabled = !dirty;
+    $("revert").disabled = !dirty;
+    clearTimeout(changed._h);
+    changed._h = setTimeout(postPreview, 120);
+  }
+
+  /* ================= preview ================= */
+  var frames = [];
+  function buildPreview() {
+    var box = $("preview");
+    function frame(parent, screen, w, h, label) {
+      var wrap = el("div", {}, [el("div", { className: "lbl" }, [label])]);
+      var f = el("div", { className: "frame" });
+      var ifr = el("iframe", { src: "index.html?screen=" + screen + "&draft=1", width: w, height: h });
+      f.appendChild(ifr); wrap.appendChild(f); parent.appendChild(wrap);
+      frames.push({ f: f, ifr: ifr, w: w, h: h });
+    }
+    frame(box, "main", 3840, 1920, "จอใหญ่ 3840 × 1920");
+    var row = el("div", { className: "row" }); box.appendChild(row);
+    for (var i = 1; i <= 5; i++) frame(row, "side" + i, 1080, 1920, "จอเล็ก " + i);
+    function layout() {
+      var W = box.clientWidth - 44;
+      frames.forEach(function (o, k) {
+        var w = k === 0 ? W : (W - 14 * 4) / 5, s = w / o.w;
+        o.f.style.width = w + "px"; o.f.style.height = o.h * s + "px";
+        o.ifr.style.transform = "scale(" + s + ")";
+      });
+    }
+    addEventListener("resize", layout); layout();
+  }
+  function postPreview(target) {
+    var msg = { type: "settings", settings: draft };
+    if (target) target.postMessage(msg, "*");
+    else frames.forEach(function (o) { o.ifr.contentWindow && o.ifr.contentWindow.postMessage(msg, "*"); });
+  }
+  addEventListener("message", function (e) { if (e.data && e.data.type === "ready" && draft) postPreview(e.source); });
+
+  /* ================= server ================= */
+  var PIN_KEY = "banner-admin-pin", pinOn = false;
+  var SIDE_ED = {};   // small screens: "side" (all alike) and side1..side5 (one by one)
+  ["side", "side1", "side2", "side3", "side4", "side5"].forEach(function (k) { SIDE_ED[k] = TeamEditor.create(k); });
+  var EDITORS = [TeamEditor.create("team"), TeamEditor.create("hero")].concat(Object.keys(SIDE_ED).map(function (k) { return SIDE_ED[k]; }));
+  function pinHeader(h) { h = h || {}; h["X-PIN"] = localStorage.getItem(PIN_KEY) || ""; return h; }
+  function api(method, path, body) {
+    return fetch(path, { method: method, headers: pinHeader({ "Content-Type": "application/json" }), body: body && JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) {
+        if (!r.ok) { if (j.pin) askPin(j.error); throw new Error(j.error || r.status); }
+        return j;
+      }); });
+  }
+
+  /* ----- PIN lock: the screens never need it, only writes do ----- */
+  function tryPin(p) {
+    if (!p) return Promise.resolve(false);
+    return fetch("/api/auth", { method: "POST", body: JSON.stringify({ pin: p }) }).then(function (r) {
+      if (r.ok) { localStorage.setItem(PIN_KEY, p); return true; }
+      return r.json().then(function (j) { $("lockErr").textContent = j.error; return false; });
+    });
+  }
+  var waiting = null;
+  function askPin(msg) {
+    if (waiting) return waiting;
+    $("lock").classList.add("on"); $("lockErr").textContent = msg && msg !== "ต้องใส่ PIN" ? msg : "";
+    $("lockPin").value = ""; setTimeout(function () { $("lockPin").focus(); }, 50);
+    waiting = new Promise(function (done) {
+      $("lockForm").onsubmit = function (ev) {
+        ev.preventDefault();
+        tryPin($("lockPin").value).then(function (ok) {
+          if (!ok) { $("lockPin").value = ""; return; }
+          $("lock").classList.remove("on"); waiting = null; done();
+        });
+      };
+    });
+    return waiting;
+  }
+  function ensureAuth() {
+    return fetch("/api/auth").then(function (r) { return r.json(); }).then(function (j) {
+      pinOn = j.required;
+      if (!pinOn) return;
+      return tryPin(localStorage.getItem(PIN_KEY)).then(function (ok) { if (!ok) return askPin(); });
+    });
+  }
+  function refreshFiles() {
+    return fetch("/api/files").then(function (r) { return r.json(); }).then(function (j) { files = j; });
+  }
+
+  $("publish").onclick = function () {
+    // live controls may have been changed from another device: keep the server's
+    fetch("/api/settings").then(function (r) { return r.json(); }).then(function (cur) {
+      var now = BS.merge(cur);
+      draft.live = now.live; draft.display.brightness = now.display.brightness;
+      absorb(cur);   // keep photos an import added since the last check
+      return api("PUT", "/api/settings", draft);
+    }).then(function () {
+      pub = clone(draft); localStorage.removeItem(KEY); changed(); history = null;
+      toast("เผยแพร่แล้ว ทุกจออัปเดตเรียบร้อย");
+    }, function (e) { toast("เผยแพร่ไม่สำเร็จ: " + e.message, true); });
+  };
+  $("revert").onclick = function () {
+    if (!confirm("ทิ้งการแก้ไขทั้งหมดที่ยังไม่เผยแพร่?")) return;
+    draft = clone(pub); changed(); syncBright(); EDITORS.forEach(function (x) { x.reset(); }); renderPanel();
+  };
+
+  /* brightness is live: it skips the draft/publish step */
+  function syncBright() { $("bright").value = draft.display.brightness; $("brightVal").textContent = Math.round(draft.display.brightness * 100) + "%"; }
+  $("bright").oninput = function () {
+    var v = +this.value;
+    draft.display.brightness = v; pub.display.brightness = v;
+    syncBright(); changed();
+    clearTimeout(this._h);
+    this._h = setTimeout(function () { api("PATCH", "/api/settings", { display: { brightness: v } }); }, 150);
+  };
+
+  /* live state skips the draft/publish step, like brightness */
+  function setLive(patch) {
+    Object.assign(draft.live, patch); Object.assign(pub.live, patch);
+    changed(); renderPanel();
+    return api("PATCH", "/api/settings", { live: patch }).catch(function (e) { toast("ส่งขึ้นจอไม่สำเร็จ: " + e.message, true); });
+  }
+  var SCREEN_NAMES = { main: "จอใหญ่", side1: "จอเล็ก 1", side2: "จอเล็ก 2", side3: "จอเล็ก 3", side4: "จอเล็ก 4", side5: "จอเล็ก 5" };
+  function isOn(id) { return status[id] != null && status[id] < 4; }
+  function pollStatus() {
+    fetch("/api/status").then(function (r) { return r.json(); }).then(function (j) {
+      status = j;
+      $("online").innerHTML = "จอออนไลน์ <b>" + BS.SCREEN_IDS.filter(isOn).length + "/6</b>";
+      document.querySelectorAll("[data-screen]").forEach(function (i) { i.className = isOn(i.dataset.screen) ? "on" : ""; });
+    }).catch(function () { $("online").textContent = "ติดต่อโปรแกรมไม่ได้"; }).then(function () { setTimeout(pollStatus, 2000); });
+  }
+  function reloadScreen(id) {
+    api("POST", "/api/reload?screen=" + id).then(function () { toast("สั่งรีเฟรช" + (id === "all" ? "ทุกจอ" : SCREEN_NAMES[id]) + "แล้ว"); });
+  }
+  function agendaNow() {
+    var st = BS.agendaState(draft), it = draft.agenda.items;
+    var box = el("div", { className: "now" }, [
+      el("small", {}, [st.manual ? "ตอนนี้ (กำหนดเอง)" : "ตอนนี้ (ตามเวลา)"]),
+      el("b", {}, [st.cur >= 0 ? (it[st.cur].time + "  " + it[st.cur].title) : "ยังไม่เริ่ม"]),
+      st.next >= 0 ? el("small", {}, ["ถัดไป: " + it[st.next].time + " " + it[st.next].title + (st.toNext ? " (อีก " + st.toNext + " นาที)" : "")]) : null
+    ]);
+    var nav = el("div", { className: "navrow" }, [
+      el("button", { className: "btn", disabled: st.cur <= 0, on: { click: function () { setLive({ agendaCurrent: st.cur - 1 }); } } }, ["◀ ก่อนหน้า"]),
+      el("button", { className: "btn", disabled: st.next < 0, on: { click: function () { setLive({ agendaCurrent: st.next }); } } }, ["ถัดไป ▶"]),
+      el("button", { className: "btn", disabled: !st.manual, on: { click: function () { setLive({ agendaCurrent: -1 }); } } }, ["ตามเวลา"])
+    ]);
+    return el("div", {}, [box, nav]);
+  }
+
+  /* saved looks are kept at once (no publish), like the live controls */
+  function saveLooks(list) {
+    draft.looks = clone(list); pub.looks = clone(list);
+    changed(); renderPanel();
+    return api("PATCH", "/api/settings", { looks: list }).catch(function (e) { toast("บันทึกไม่สำเร็จ: " + e.message, true); });
+  }
+  function looksCard() {
+    var name = el("input", { type: "text", placeholder: "ตั้งชื่อลุค เช่น ปาร์ตี้ทอง" });
+    var rows = draft.looks.map(function (L, i) {
+      var T = BS.THEMES[L.theme] || BS.THEMES.night;
+      return el("div", { className: "look" }, [
+        el("i", { style: "background:linear-gradient(90deg," + T.frame.join(",") + ")" }),
+        el("span", {}, [L.name]),
+        el("button", { className: "btn small", on: { click: function () {
+          draft.theme = L.theme; draft.type = clone(L.type);
+          draft.display.motion = L.motion; draft.display.sparkle = L.sparkle != null ? L.sparkle : (L.stars === false ? 0 : 2);
+          changed(); renderPanel(); toast("ใช้ลุค \"" + L.name + "\" แล้ว (กดเผยแพร่เพื่อขึ้นจอ)");
+        } } }, ["ใช้"]),
+        el("button", { className: "icon", title: "ลบ", on: { click: function () {
+          if (confirm("ลบลุค \"" + L.name + "\"?")) saveLooks(draft.looks.filter(function (_, j) { return j !== i; }));
+        } } }, ["✕"])
+      ]);
+    });
+    return el("div", { className: "card", style: "margin-top:18px" }, [
+      el("h3", {}, ["ลุคของฉัน", el("small", {}, ["ธีม + ฟอนต์ + สไตล์ตัวอักษร"])]),
+      el("div", { className: "inrow", style: "margin-bottom:10px" }, [name, el("button", { className: "btn small", on: { click: function () {
+        var n = name.value.trim();
+        if (!n) return toast("ตั้งชื่อลุคก่อน", true);
+        saveLooks(draft.looks.concat([{ name: n, theme: draft.theme, type: clone(draft.type), motion: draft.display.motion, sparkle: draft.display.sparkle }]))
+          .then(function () { toast("บันทึกลุค \"" + n + "\" แล้ว"); });
+      } } }, ["บันทึกลุคตอนนี้"])])
+    ].concat(rows.length ? rows : [el("p", { className: "hint" }, ["ยังไม่มี ปรับธีมและตัวอักษรให้ถูกใจ แล้วกดบันทึกไว้ใช้ซ้ำ"])]));
+  }
+
+  /* ================= backups & history ================= */
+  var history = null;
+  function loadHistory() {
+    fetch("/api/history").then(function (r) { return r.json(); }).then(function (h) { history = h; if (tab === "system") renderPanel(); });
+  }
+  function downloadBackup() {
+    toast("กำลังเตรียมไฟล์สำรอง...");
+    fetch("/api/backup", { headers: pinHeader() }).then(function (r) {
+      if (!r.ok) return r.json().then(function (j) { if (j.pin) askPin(j.error); throw new Error(j.error); });
+      var name = (/filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "") || [])[1] || "paifai-backup.zip";
+      return r.blob().then(function (b) {
+        var a = el("a", { href: URL.createObjectURL(b), download: name });
+        document.body.appendChild(a); a.click(); a.remove();
+        toast("ดาวน์โหลด " + name + " แล้ว");
+      });
+    }).catch(function (e) { toast("สำรองไม่สำเร็จ: " + e.message, true); });
+  }
+  function restoreBackup() {
+    var f = $("file");
+    f.accept = ".zip,application/zip";
+    f.onchange = function () {
+      var file = f.files[0]; f.value = ""; f.accept = "image/*";
+      if (!file) return;
+      if (!confirm("นำเข้า \"" + file.name + "\"?\n\nค่าทั้งหมดและรูปในไฟล์จะขึ้นจอทันที\n(ค่าปัจจุบันถูกเก็บสำรองไว้ในโฟลเดอร์ backups ก่อน)")) return;
+      toast("กำลังนำเข้า...");
+      fetch("/api/restore", { method: "POST", body: file, headers: pinHeader() }).then(function (r) { return r.json().then(function (j) {
+        if (!r.ok) { if (j.pin) askPin(j.error); throw new Error(j.error); }
+        localStorage.removeItem(KEY);
+        toast("นำเข้าแล้ว: รูปสไลด์ " + j.photos + " รูป, สมาชิก " + j.members + " รูป");
+        setTimeout(function () { location.reload(); }, 1500);
+      }); }).catch(function (e) { toast("นำเข้าไม่สำเร็จ: " + e.message, true); });
+    };
+    f.click();
+  }
+  function loadVersion(h) {
+    fetch("/api/history/" + h.id).then(function (r) { return r.json(); }).then(function (data) {
+      var live = clone(pub.live), b = pub.display.brightness, looks = clone(pub.looks);
+      draft = BS.merge(data);
+      draft.live = live; draft.display.brightness = b; draft.looks = looks;   // live parts stay as they are
+      changed(); EDITORS.forEach(function (x) { x.reset(); }); renderPanel();
+      toast("โหลดเวอร์ชันนี้เป็นร่างแล้ว ตรวจในพรีวิว แล้วกดเผยแพร่");
+    });
+  }
+  function fmtTime(iso) {
+    return new Date(iso).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  }
+
+  /* ================= form helpers ================= */
+  function field(label, input, hint) {
+    return el("div", { className: "field" }, [el("label", {}, [label]), input, hint ? el("div", { className: "hint" }, [hint]) : null]);
+  }
+  function textInput(path, placeholder) {
+    return el("input", { type: "text", value: get(path), placeholder: placeholder || "", on: { input: function () { set(path, this.value); } } });
+  }
+  function range(path, min, max, step, fmt) {
+    var out = el("b", {}, [fmt(get(path))]);
+    var inp = el("input", { type: "range", min: min, max: max, step: step, value: get(path), on: { input: function () { set(path, +this.value); out.textContent = fmt(+this.value); } } });
+    return el("div", { className: "rangeRow" }, [inp, out]);
+  }
+  function toggle(path, label) {
+    var c = el("input", { type: "checkbox", checked: !!get(path), on: { change: function () { set(path, this.checked); } } });
+    return el("label", { className: "toggle" }, [c, label]);
+  }
+  function heading(title, lead) { return [el("h2", {}, [title]), lead ? el("p", { className: "lead" }, [lead]) : null]; }
+
+  /* ================= panels ================= */
+  var TABS = [
+    { key: "live",    icon: "●",  label: "ควบคุมสด" },
+    { key: "team",    icon: "◧",  label: "จอใหญ่ ซ้าย" },
+    { key: "hero",    icon: "◨",  label: "จอใหญ่ ขวา" },
+    { key: "screens", icon: "▯",  label: "จอเล็ก" },
+    { key: "text",    icon: "✎",  label: "ข้อความ" },
+    { key: "type",    icon: "Aa", label: "ตัวอักษร" },
+    { key: "theme",   icon: "◐",  label: "ธีมสี" },
+    { key: "photos",  icon: "▣",  label: "รูปภาพ" },
+    { key: "agenda",  icon: "☰",  label: "กำหนดการ" },
+    { key: "timing",  icon: "⏱",  label: "เวลา" },
+    { key: "system",  icon: "⚙",  label: "ตั้งค่า" }
+  ];
+
+  var PANELS = {
+    team: function () { return EDITORS[0].panel(); },
+    hero: function () { return EDITORS[1].panel(); },
+
+    system: function () {
+      if (!history) loadHistory();
+      var p1 = el("input", { type: "password", inputmode: "numeric", placeholder: "PIN ใหม่ 4-12 หลัก", maxLength: 12 });
+      var p2 = el("input", { type: "password", inputmode: "numeric", placeholder: "พิมพ์ซ้ำ", maxLength: 12 });
+      var pinCard = el("div", { className: "card" }, [
+        el("h3", {}, ["รหัส PIN หลังบ้าน", el("small", {}, [pinOn ? "เปิดใช้อยู่" : "ยังไม่ได้ตั้ง"])]),
+        el("p", { className: "hint", style: "margin:0 0 10px" }, ["ตั้งแล้ว ใครจะแก้ไขต้องใส่ PIN ก่อน (จอแสดงผลไม่ต้องใช้) · ลืม PIN: ลบไฟล์ pin.json ในโฟลเดอร์ banner"]),
+        el("div", { className: "inrow", style: "margin-bottom:8px" }, [p1, p2]),
+        el("div", { className: "grid2" }, [
+          el("button", { className: "btn", on: { click: function () {
+            if (!/^\d{4,12}$/.test(p1.value)) return toast("PIN ต้องเป็นตัวเลข 4-12 หลัก", true);
+            if (p1.value !== p2.value) return toast("PIN สองช่องไม่ตรงกัน", true);
+            var v = p1.value;
+            api("POST", "/api/pin", { pin: v }).then(function () { localStorage.setItem(PIN_KEY, v); pinOn = true; renderPanel(); toast("ตั้ง PIN แล้ว"); });
+          } } }, [pinOn ? "เปลี่ยน PIN" : "ตั้ง PIN"]),
+          pinOn ? el("button", { className: "btn", on: { click: function () {
+            if (!confirm("เอา PIN ออก? ทุกคนใน Wi-Fi เดียวกันจะแก้หลังบ้านได้")) return;
+            api("POST", "/api/pin", { pin: "" }).then(function () { localStorage.removeItem(PIN_KEY); pinOn = false; renderPanel(); toast("เอา PIN ออกแล้ว"); });
+          } } }, ["เอา PIN ออก"]) : null
+        ])
+      ]);
+      var backupCard = el("div", { className: "card" }, [
+        el("h3", {}, ["สำรองข้อมูล"]),
+        el("p", { className: "hint", style: "margin:0 0 10px" }, ["ไฟล์ .zip เดียว มีค่าทั้งหมด + รูปสไลด์ + รูปสมาชิก เก็บไว้ใช้ปีหน้าหรือย้ายไปเครื่องอื่นได้"]),
+        el("div", { className: "grid2" }, [
+          el("button", { className: "btn", on: { click: downloadBackup } }, ["⬇ ดาวน์โหลดไฟล์สำรอง"]),
+          el("button", { className: "btn", on: { click: restoreBackup } }, ["⬆ นำเข้าไฟล์สำรอง"])
+        ])
+      ]);
+      var rows = history === null ? [el("p", { className: "hint" }, ["กำลังโหลด..."])]
+        : !history.length ? [el("p", { className: "hint" }, ["ยังไม่มี จะเริ่มเก็บเมื่อกดเผยแพร่ครั้งแรก"])]
+        : history.map(function (h, i) {
+          return el("div", { className: "hrow" }, [
+            el("time", {}, [fmtTime(h.time)]), el("span", {}, [(i === 0 ? "(ล่าสุด) " : "") + (h.title || "")]),
+            el("button", { className: "btn small", on: { click: function () { loadVersion(h); } } }, ["โหลดเป็นร่าง"])
+          ]);
+        });
+      var histCard = el("div", { className: "card" }, [
+        el("h3", {}, ["ประวัติการเผยแพร่", el("small", {}, ["เก็บ 50 ครั้งล่าสุด"])]),
+        el("p", { className: "hint", style: "margin:0 0 6px" }, ["เผลอแก้ผิด? โหลดเวอร์ชันเก่ามาเป็นร่าง ดูพรีวิว แล้วกดเผยแพร่ (ไม่รวมรูปที่ลบไปแล้ว)"])
+      ].concat(rows));
+      return heading("ตั้งค่าระบบ").concat([pinCard, backupCard, histCard]);
+    },
+
+    live: function () {
+      var L = draft.live;
+      var scr = el("div", { className: "scr" }, BS.SCREEN_IDS.map(function (id) {
+        return el("div", {}, [el("i", { className: isOn(id) ? "on" : "", "data-screen": id }), SCREEN_NAMES[id],
+          el("button", { title: "รีเฟรชจอนี้", on: { click: function () { reloadScreen(id); } } }, ["↻"])]);
+      }));
+      var modes = el("div", { className: "lives" }, Object.keys(BS.LIVE_MODES).map(function (k) {
+        var m = BS.LIVE_MODES[k];
+        return el("button", { className: (L.mode === k ? "on " : "") + k, on: { click: function () {
+          if (k === "announce" && !(L.message || L.sub)) return toast("พิมพ์ข้อความประกาศด้านล่างก่อน", true);
+          if (k === "pin" && !L.photo) return toast("เลือกรูปที่จะปักด้านล่างก่อน", true);
+          setLive({ mode: k });
+        } } }, [el("span", {}, [m.icon]), m.label]);
+      }));
+      var now = BS.LEFT_MODES[L.left] ? L.left : "team";
+      var secs = Math.max(5, +L.leftSeconds || 20), secsOut = el("b", {}, [secs + " วินาที"]);
+      var leftCard = el("div", { className: "card" }, [
+        el("h3", {}, ["จอใหญ่ฝั่งซ้าย", el("small", {}, ["กดแล้วเปลี่ยนทันที"])]),
+        el("div", { className: "seg" }, Object.keys(BS.LEFT_MODES).map(function (k) {
+          return el("button", { className: now === k ? "on" : "", on: { click: function () { setLive({ left: k }); } } }, [BS.LEFT_MODES[k].label]);
+        })),
+        now === "both" ? field("สลับทุก", el("div", { className: "rangeRow" }, [
+          el("input", { type: "range", min: 5, max: 120, step: 5, value: secs, on: {
+            input: function () { secsOut.textContent = this.value + " วินาที"; },
+            change: function () { setLive({ leftSeconds: +this.value }); } } }), secsOut])) : null,
+        now === "agenda" ? el("p", { className: "hint", style: "margin:8px 0 0" }, ["แก้รายการได้ที่เมนูกำหนดการ"]) : null
+      ]);
+      var msg = el("textarea", { rows: 2, value: L.message, placeholder: "ข้อความหลัก (ขึ้นบรรทัดใหม่ได้)" });
+      var sub = el("input", { type: "text", value: L.sub, placeholder: "บรรทัดรอง (ไม่ใส่ก็ได้)" });
+      var quick = el("div", { className: "quick" }, ["พักเบรก 15 นาที", "เชิญรับประทานอาหาร", "ขอบคุณที่มาร่วมงาน", "Happy New Year!"].map(function (q) {
+        return el("button", { className: "btn small", on: { click: function () { msg.value = q; } } }, [q]);
+      }));
+      var visible = draft.photos.filter(function (p) { return !p.hidden; });
+      var pick = el("div", { className: "pick" }, visible.map(function (p) {
+        return el("button", { className: L.mode === "pin" && L.photo === p.file ? "on" : "", on: { click: function () { setLive({ mode: "pin", photo: p.file }); } } },
+          [el("img", { src: "photos/" + encodeURIComponent(p.file), loading: "lazy" })]);
+      }));
+      return heading("ควบคุมสด", "กดแล้วขึ้นทุกจอทันที ไม่ต้องกดเผยแพร่").concat([
+        scr,
+        el("div", { style: "text-align:right;margin-bottom:16px" }, [el("button", { className: "btn small", on: { click: function () { reloadScreen("all"); } } }, ["↻ รีเฟรชทุกจอ"])]),
+        modes,
+        leftCard,
+        el("div", { className: "card" }, [
+          el("h3", {}, ["ข้อความประกาศ"]),
+          quick, field("ข้อความหลัก", msg), field("บรรทัดรอง", sub),
+          el("button", { className: "btn primary", style: "width:100%", on: { click: function () {
+            if (!msg.value.trim() && !sub.value.trim()) return toast("ยังไม่มีข้อความ", true);
+            setLive({ mode: "announce", message: msg.value, sub: sub.value });
+          } } }, ["📣 แสดงประกาศขึ้นจอ"])
+        ]),
+        el("div", { className: "card" }, [
+          el("h3", {}, ["ปักรูปเดียวทุกจอ", el("small", {}, ["คลิกรูปเพื่อแสดงทันที"])]),
+          visible.length ? pick : el("p", { className: "hint" }, ["ยังไม่มีรูป อัปโหลดได้ที่เมนูรูปภาพ"])
+        ]),
+        el("div", { className: "card" }, [el("h3", {}, ["กำหนดการ"]), agendaNow()])
+      ]);
+    },
+
+    /* the small screens: free layout (like the main screen halves) or the classic settings below it */
+    screens: function () {
+      var sc = draft.screens, ids = [1, 2, 3, 4, 5], key = sideKey();
+      var how = el("div", { className: "seg" }, [[true, "ทุกจอเหมือนกัน"], [false, "ตั้งแยกทีละจอ"]].map(function (o) {
+        return el("button", { className: sc.same === o[0] ? "on" : "", on: { click: function () {
+          if (sc.same === o[0]) return;
+          if (o[0]) {
+            if (!confirm("ให้ทุกจอเล็กเป็นแบบจอ " + sideTab + "?")) return;
+            sc.all = clone(sc["side" + sideTab]); draft.side = clone(draft["side" + sideTab]);
+          } else ids.forEach(function (n) { sc["side" + n] = clone(sc.all); draft["side" + n] = clone(draft.side); });
+          EDITORS.forEach(function (x) { x.reset(); });
+          set("screens.same", o[0], true);
+        } } }, [o[1]]);
+      }));
+      var tabs = sc.same ? null : el("div", { className: "seg subtabs" }, ids.map(function (n) {
+        return el("button", { className: sideTab === n ? "on" : "", on: { click: function () { sideTab = n; renderPanel(true); } } }, ["จอ " + n]);
+      }));
+      var copy = sc.same ? null : el("button", { className: "btn small", style: "width:100%;margin-top:4px", on: { click: function () {
+        if (!confirm("ให้จอเล็กอีก 4 จอเป็นแบบจอ " + sideTab + "? (รวมแบบที่จัดเอง)")) return;
+        ids.forEach(function (n) { if (n !== sideTab) { sc["side" + n] = clone(sc["side" + sideTab]); draft["side" + n] = clone(draft["side" + sideTab]); } });
+        changed(); toast("ทุกจอเล็กเป็นแบบจอ " + sideTab + " แล้ว");
+      } } }, ["⧉ ใช้แบบจอ " + sideTab + " กับทุกจอ"]);
+      var out = SIDE_ED[key].panel();   // heading, lead, รูปแบบ (ตั้งค่าแบบเดิม / จัดเอง), editor tools
+      out.splice(2, 0, field("ตั้งค่าแบบ", how), tabs ? el("div", { style: "margin-bottom:14px" }, [tabs]) : null);
+      return (draft[key].mode === "custom" ? out : out.concat(sideSettings())).concat([copy]);
+    }
+  };
+  /* "side" (all small screens alike) or this tab's own layout */
+  function sideKey() { return draft.screens.same ? "side" : "side" + sideTab; }
+  /* the classic small-screen settings, shown under the layout choice */
+  function sideSettings() {
+      var sc = draft.screens;
+      var cur = sc.same ? "all" : "side" + sideTab, cfg = sc[cur], p = "screens." + cur;
+
+      var mode = el("div", { className: "seg" }, Object.keys(BS.SIDE_MODES).map(function (k) {
+        return el("button", { className: cfg.mode === k ? "on" : "", on: { click: function () { set(p + ".mode", k, true); } } }, [BS.SIDE_MODES[k].label]);
+      }));
+      var shown = draft.photos.filter(function (ph) { return !ph.hidden && ph.where !== "main"; }).length;
+      var detail = {
+        photos: [field("ข้อความใต้รูป", textInput(p + ".caption", "ไม่ใส่ก็ได้"), "ใช้กับรูปที่ไม่ได้ใส่ข้อความเอง · รูปที่ขึ้นจอเล็กตอนนี้ " + shown + " รูป (เลือกได้ที่เมนูรูปภาพ)")],
+        members: [el("p", { className: "hint" }, ["จอละ 2 คน เรียงต่อจากจอใหญ่ · รูปสมาชิกอยู่ที่เมนูรูปภาพ > สมาชิก"])],
+        agenda: [el("p", { className: "hint" }, ["แก้รายการได้ที่เมนูกำหนดการ"])],
+        text: [field("ข้อความ", el("textarea", { rows: 3, value: cfg.text, placeholder: "เช่น Welcome\nWi-Fi: party2027", on: { input: function () { set(p + ".text", this.value); } } }),
+          "บรรทัดแรกตัวใหญ่ บรรทัดต่อไปตัวเขียน")]
+      }[cfg.mode] || [];
+      return [
+        el("div", { className: "card" }, [
+          el("h3", {}, [sc.same ? "ทุกจอเล็ก" : "จอเล็ก " + sideTab]),
+          field("แสดง", mode)
+        ].concat(detail, [
+          toggle(p + ".head", "แสดงชื่องานด้านบน"),
+          el("p", { className: "hint" }, ["ปิดแล้วเนื้อหาจะเลื่อนขึ้นกลางจอ · คำและสไตล์ของชื่องานแก้ที่เมนูข้อความ / ตัวอักษร"])
+        ])),
+        el("div", { className: "card" }, [
+          el("h3", {}, ["จังหวะเปลี่ยนรูป"]),
+          field("จอเล็กเปลี่ยนไล่กันห่าง", range("timing.sideStaggerMs", 0, 1500, 50, function (v) { return (v / 1000).toFixed(2) + " วิ"; }), "0 = ทั้ง 5 จอเปลี่ยนพร้อมกัน · ความเร็วเปลี่ยนรูปตั้งที่เมนูเวลา")
+        ])
+      ];
+  }
+  Object.assign(PANELS, {
+    agenda: function () {
+      var items = draft.agenda.items, st = BS.agendaState(draft);
+      function move(i, d) { var j = i + d; if (j < 0 || j >= items.length) return; var t = items[i]; items[i] = items[j]; items[j] = t; changed(); renderPanel(); }
+      var rows = items.map(function (it, i) {
+        function inp(key, type, ph) { return el("input", { type: type, value: it[key] || "", placeholder: ph, on: { input: function () { it[key] = this.value; changed(); } } }); }
+        return el("div", { className: "arow" + (i === st.cur ? " cur" : "") }, [
+          inp("time", "time", ""), inp("title", "text", "หัวข้อ"),
+          el("div", { className: "tools", style: "justify-content:flex-start" }, [
+            el("button", { className: "icon", title: "ตั้งเป็นรายการปัจจุบัน (ขึ้นจอทันที)", on: { click: function () { setLive({ agendaCurrent: i }); } } }, ["▶"])
+          ]),
+          el("div", { style: "display:flex;gap:4px" }, [
+            inp("note", "text", "รายละเอียด (ไม่ใส่ก็ได้)"),
+            el("button", { className: "icon", on: { click: function () { move(i, -1); } } }, ["↑"]),
+            el("button", { className: "icon", on: { click: function () { move(i, 1); } } }, ["↓"]),
+            el("button", { className: "icon", on: { click: function () { items.splice(i, 1); changed(); renderPanel(); } } }, ["✕"])
+          ])
+        ]);
+      });
+      return heading("กำหนดการ", "เรียงรายการตามลำดับเวลา ถ้าเลยเที่ยงคืนก็ใส่ต่อท้ายได้เลย").concat([
+        field("หัวข้อบนกรอบ", textInput("agenda.title", "กำหนดการ")),
+        el("div", { className: "card" }, [el("h3", {}, ["ตอนนี้", el("small", {}, ["ปุ่มนี้ขึ้นจอทันที"])]), agendaNow()])
+      ], rows, [
+        el("button", { className: "btn", style: "width:100%", on: { click: function () {
+          var last = items[items.length - 1];
+          items.push({ time: last ? last.time : "18:00", title: "", note: "" }); changed(); renderPanel();
+        } } }, ["+ เพิ่มรายการ"]),
+        el("p", { className: "hint" }, ["จะให้กำหนดการขึ้นจอไหน: จอใหญ่ซ้ายเลือกที่เมนูจอใหญ่ ซ้าย · จอเล็กเลือกที่เมนูจอเล็ก"])
+      ]);
+    },
+
+    text: function () {
+      return heading("ข้อความบนจอ", "เว้นช่องว่างไว้ ถ้าไม่อยากให้บรรทัดนั้นแสดง").concat([
+        field("เลขใหญ่ตรงกลาง", textInput("text.version", "2.0")),
+        field("บรรทัดบน (ตัวเล็ก)", textInput("text.top")),
+        field("ชื่องาน (ตัวใหญ่)", textInput("text.main")),
+        field("บรรทัดตัวเขียน", textInput("text.sub")),
+        field("ป้ายบนกรอบสมาชิก", textInput("text.team", "OUR TEAM")),
+        el("p", { className: "hint" }, ["ข้อความใต้รูปบนจอเล็ก ตั้งที่เมนูจอเล็ก"])
+      ]);
+    },
+
+    type: function () {
+      var out = heading("สไตล์ตัวอักษร", "เลือกฟอนต์ สไตล์ และขนาดของแต่ละบรรทัด");
+      BS.ROLES.forEach(function (role) {
+        var cfg = draft.type[role.key], p = "type." + role.key;
+        var sel = el("select", { on: { change: function () { set(p + ".font", this.value, true); } } },
+          BS.FONTS.map(function (f) {
+            return el("option", { value: f.family, selected: f.family === cfg.font, style: "font-family:'" + f.family + "';font-weight:" + f.weight }, [f.label]);
+          }));
+        var chips = el("div", { className: "chips" }, Object.keys(BS.STYLES).map(function (k) {
+          var sample = BS.makeText(document, { font: cfg.font, scale: 1, style: k }, role.key === "version" ? "2.0" : "ก Aa", 26);
+          return el("button", { className: "chip" + (cfg.style === k ? " on" : ""), title: BS.STYLES[k].label,
+            on: { click: function () { set(p + ".style", k, true); } } }, [sample, el("em", {}, [BS.STYLES[k].label])]);
+        }));
+        out.push(el("div", { className: "card" }, [
+          el("h3", {}, [role.label, el("small", {}, [draft.text[role.key] || "(ซ่อนอยู่)"])]),
+          field("ฟอนต์", sel),
+          field("สไตล์", chips),
+          field("ขนาด", range(p + ".scale", .5, 1.5, .05, function (v) { return Math.round(v * 100) + "%"; }))
+        ]));
+      });
+      return out;
+    },
+
+    theme: function () {
+      var grid = el("div", { className: "themes" }, Object.keys(BS.THEMES).map(function (k) {
+        var T = BS.THEMES[k];
+        var bg = [[20, 30], [80, 20], [55, 90], [95, 80]].map(function (p, i) {
+          return "radial-gradient(circle at " + p[0] + "% " + p[1] + "%, " + T.blobs[i] + " 0%, transparent 55%)";
+        }).join(",") + "," + T.base;
+        return el("button", { className: "theme" + (draft.theme === k ? " on" : ""), on: { click: function () { set("theme", k, true); } } }, [
+          el("div", { className: "sw", style: "background:" + bg }, [el("div", { className: "bar", style: "background:linear-gradient(90deg," + T.frame.join(",") + ")" })]),
+          el("div", { className: "n" }, [T.label])
+        ]);
+      }));
+      return heading("ธีมสีพื้นหลัง", "ทุกธีมออกแบบให้มืดพอสำหรับงานกลางคืน").concat([
+        grid,
+        field("ความเร็วการเคลื่อนไหวของพื้นหลัง", range("display.motion", 0, 2, .25, function (v) { return v ? v + "×" : "หยุดนิ่ง"; })),
+        field("ความวิบวับของพื้นหลัง", el("div", { className: "seg" }, ["ปิด", "น้อย", "กลาง", "มาก"].map(function (label, v) {
+          return el("button", { className: draft.display.sparkle === v ? "on" : "", on: { click: function () { set("display.sparkle", v, true); } } }, [label]);
+        }))),
+        el("p", { className: "hint" }, ["กลาง/มาก: มีไฟเวทีส่าย ดาวตก ประกายแวบ และแสงลอยขึ้น"]),
+        el("p", { className: "hint" }, ["ความสว่างปรับได้ที่แถบด้านบน มีผลกับจอจริงทันที"]),
+        looksCard()
+      ]);
+    },
+
+    photos: function () {
+      var sub = el("div", { className: "seg subtabs" }, [["slides", "รูปสไลด์"], ["members", "สมาชิก"], ["import", "ดึงจากลิงก์"]].map(function (t) {
+        return el("button", { className: photoTab === t[0] ? "on" : "", on: { click: function () { photoTab = t[0]; renderPanel(true); } } }, [t[1]]);
+      }));
+      return [sub].concat(PHOTO_TABS[photoTab]());
+    },
+
+    timing: function () {
+      var sec = function (v) { return v + " วินาที"; };
+      return heading("เวลา", "ทุกจอเปลี่ยนรูปพร้อมกันตามนาฬิกาเครื่อง").concat([
+        field("เปลี่ยนรูปสไลด์ทุก", range("timing.slideSeconds", 3, 30, 1, sec)),
+        field("สลับรูปสมาชิกทุก", range("timing.memberPageSeconds", 5, 60, 1, sec), "สุ่มสลับตำแหน่ง (ถ้าเปิดไว้ที่เมนูสมาชิก) และเปลี่ยนหน้าเมื่อมีเกิน 10 คน"),
+        toggle("timing.shuffle", "สุ่มลำดับรูป")
+      ]);
+    }
+  });
+
+  /* the รูปภาพ menu: three sub tabs */
+  var sideTab = 1, photoTab = "slides", removed = {};   // removed: files taken off a list in this session (imports must not bring them back)
+  var PHOTO_TABS = {
+    slides: function () {
+      var list = draft.photos;
+      var used = list.map(function (p) { return p.file; });
+      var unused = files.photos.filter(function (f) { return used.indexOf(f) < 0; });
+      var shown = list.filter(function (p) { return !p.hidden; }).length;
+      var grid = el("div", { className: "pgrid" }, list.map(function (p, i) {
+        var cap = el("input", { className: "capin", type: "text", value: p.caption || "", placeholder: "ข้อความใต้รูป (ไม่ใส่ก็ได้)", maxLength: 60,
+          on: { input: function () { p.caption = this.value; changed(); } } });
+        var where = el("select", { on: { change: function () { p.where = this.value; changed(); } } },
+          [["all", "ทุกจอ"], ["main", "จอใหญ่"], ["side", "จอเล็ก"]].map(function (o) { return el("option", { value: o[0], selected: (p.where || "all") === o[0] }, [o[1]]); }));
+        return el("div", { className: "pcard" + (p.hidden ? " hidden" : "") }, [
+          el("img", { src: "photos/" + encodeURIComponent(p.file), loading: "lazy", title: p.file }),
+          el("div", { className: "tools" }, [
+            where,
+            el("button", { className: "icon", title: p.hidden ? "แสดง" : "ซ่อนชั่วคราว", on: { click: function () { p.hidden = !p.hidden; changed(); renderPanel(); } } }, [p.hidden ? "◌" : "●"]),
+            el("button", { className: "icon", title: "เอาออกจากสไลด์", on: { click: function () { removed[p.file] = 1; list.splice(i, 1); changed(); renderPanel(); } } }, ["✕"])
+          ]),
+          cap
+        ]);
+      }));
+      return heading("รูปสไลด์ (โพลารอยด์)", "ทั้งหมด " + list.length + " รูป · แสดงอยู่ " + shown + " รูป").concat([
+        dropzone("photos"),
+        unusedNotice("photos", unused),
+        list.length ? grid : el("p", { className: "hint" }, ["ยังไม่มีรูป ตอนนี้จอแสดงรูปตัวอย่างไปก่อน"])
+      ]);
+    },
+
+    members: function () {
+      var list = draft.members.list;
+      var used = list.map(function (m) { return m.file; });
+      var unused = files.members.filter(function (f) { return used.indexOf(f) < 0; });
+      function move(i, d) { var j = i + d; if (j < 0 || j >= list.length) return; var t = list[i]; list[i] = list[j]; list[j] = t; changed(); renderPanel(); }
+      var rows = list.map(function (m, i) {
+        return el("div", { className: "mrow" }, [
+          el("span", { className: "no" }, [String(i + 1)]),
+          el("img", { src: "members/" + encodeURIComponent(m.file), loading: "lazy" }),
+          el("input", { type: "text", value: m.name || "", placeholder: "ชื่อ", on: { input: function () { m.name = this.value; changed(); } } }),
+          el("button", { className: "icon", title: "เลื่อนขึ้น", on: { click: function () { move(i, -1); } } }, ["↑"]),
+          el("button", { className: "icon", title: "เลื่อนลง", on: { click: function () { move(i, 1); } } }, ["↓"]),
+          el("button", { className: "icon", title: "เอาออก", on: { click: function () { removed["m:" + m.file] = 1; list.splice(i, 1); changed(); renderPanel(); } } }, ["✕"])
+        ]);
+      });
+      return heading("สมาชิก", "กรอบแสดงทีละ 10 คน ถ้ามีมากกว่านั้นจะสลับหน้าเอง").concat([
+        toggle("members.showNames", "แสดงชื่อใต้รูป"),
+        toggle("members.shuffle", "สุ่มสลับตำแหน่งรูปไปเรื่อยๆ"),
+        el("p", { className: "hint", style: "margin:-8px 0 14px" }, ["สลับทุก " + draft.timing.memberPageSeconds + " วินาที (ตั้งได้ที่เมนูเวลา) · ใช้กับแบบตารางอัตโนมัติและจอเล็ก"]),
+        dropzone("members"),
+        unusedNotice("members", unused)
+      ], rows.length ? rows : [el("p", { className: "hint" }, ["ยังไม่มีรูปสมาชิก ตอนนี้จอแสดงรูปตัวอย่างไปก่อน"])]);
+    },
+
+    import: function () { return importPanel(); }
+  };
+
+  /* ================= imports from links ================= */
+  var imports = null, importTimer = null, srcBox = null;
+  var impForm = { url: "", kind: "photos", auto: false, minutes: 2 };
+  var SRC_TYPES = { "drive-folder": "📁 โฟลเดอร์ Google Drive", "drive-file": "🖼 ไฟล์ Google Drive", web: "🌐 เว็บ" };
+  function loadImports() {
+    clearTimeout(importTimer);
+    return fetch("/api/imports").then(function (r) { return r.json(); }).then(function (j) {
+      imports = j;
+      drawSources();
+      if (tab === "photos" && photoTab === "import") {
+        var busy = j.sources.some(function (x) { return x.status === "running"; });
+        importTimer = setTimeout(loadImports, busy ? 1500 : 6000);
+      }
+    });
+  }
+  function drawSources() {   // only the list redraws, so typing in the form is never interrupted
+    if (!srcBox || !imports) return;
+    srcBox.innerHTML = "";
+    if (!imports.sources.length) { srcBox.appendChild(el("p", { className: "hint" }, ["ยังไม่มีลิงก์"])); return; }
+    imports.sources.forEach(function (x) {
+      var st = x.status === "running" ? "⏳ กำลังดึงรูป..."
+        : x.status === "error" ? "⚠ " + x.error
+        : x.last ? "ได้รูปใหม่ " + (x.lastAdded || 0) + " รูป · รวม " + x.added + " รูป · ล่าสุด " + new Date(x.last * 1000).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) + (x.error ? " · บางรูปไม่สำเร็จ: " + x.error : "")
+        : "รอดึง";
+      var mins = el("input", { type: "number", min: 1, max: 120, value: x.minutes, on: { change: function () { api("POST", "/api/imports/update", { id: x.id, minutes: +this.value || 2 }).then(loadImports); } } });
+      srcBox.appendChild(el("div", { className: "src" }, [
+        el("b", {}, [SRC_TYPES[x.type] || x.type, " → ", x.kind === "members" ? "สมาชิก" : "รูปสไลด์"]),
+        el("div", { className: "u", title: x.url }, [x.url]),
+        el("div", { className: "st" + (x.status === "error" ? " err" : "") }, [st]),
+        el("div", { className: "row" }, [
+          el("button", { className: "btn small", disabled: x.status === "running", on: { click: function () { api("POST", "/api/imports/run", { id: x.id }).then(loadImports); } } }, ["↻ ดึงอีกครั้ง"]),
+          el("label", { className: "toggle", style: "margin:0" }, [el("input", { type: "checkbox", checked: x.auto, on: { change: function () {
+            api("POST", "/api/imports/update", { id: x.id, auto: this.checked }).then(loadImports);
+          } } }), "อัตโนมัติทุก"]), mins, el("span", {}, ["นาที"]),
+          el("button", { className: "btn small", style: "margin-left:auto", on: { click: function () {
+            if (confirm("เลิกดึงจากลิงก์นี้? (รูปที่ดึงมาแล้วยังอยู่)")) api("POST", "/api/imports/remove", { id: x.id }).then(loadImports);
+          } } }, ["ลบลิงก์"])
+        ])
+      ]));
+    });
+  }
+  function importPanel() {
+    var url = el("input", { type: "url", value: impForm.url, placeholder: "วางลิงก์ เช่น https://drive.google.com/drive/folders/...", on: { input: function () { impForm.url = this.value; } } });
+    var kind = el("div", { className: "seg", style: "grid-template-columns:1fr 1fr" }, [["photos", "เป็นรูปสไลด์"], ["members", "เป็นรูปสมาชิก"]].map(function (k) {
+      return el("button", { className: impForm.kind === k[0] ? "on" : "", on: { click: function () { impForm.kind = k[0]; renderPanel(); } } }, [k[1]]);
+    }));
+    var mins = el("input", { type: "number", min: 1, max: 120, value: impForm.minutes, style: "width:56px", on: { input: function () { impForm.minutes = +this.value || 2; } } });
+    var go = el("button", { className: "btn primary", style: "width:100%", on: { click: function () {
+      var u = impForm.url.trim();
+      if (!/^https?:\/\//.test(u)) return toast("วางลิงก์ที่ขึ้นต้นด้วย https:// ก่อน", true);
+      api("POST", "/api/imports", { url: u, kind: impForm.kind, auto: impForm.auto, minutes: impForm.minutes }).then(function () {
+        impForm.url = ""; url.value = ""; toast("เริ่มดึงรูปแล้ว รูปจะขึ้นจอเองเมื่อดึงเสร็จ"); loadImports();
+      }).catch(function (e) { toast(e.message, true); });
+    } } }, ["⬇ ดึงรูป"]);
+    srcBox = el("div");
+    loadImports();
+    return heading("ดึงรูปจากลิงก์", "Google Drive หรือเว็บ · รูปที่ดึงได้จะเข้ารายการและขึ้นจอทันที ไม่ต้องกดเผยแพร่").concat([
+      el("div", { className: "card" }, [
+        field("ลิงก์", url), field("ใส่ไว้", kind),
+        el("label", { className: "toggle" }, [el("input", { type: "checkbox", checked: impForm.auto, on: { change: function () { impForm.auto = this.checked; } } }),
+          "ดึงรูปใหม่อัตโนมัติทุก ", mins, " นาที"]),
+        el("p", { className: "hint" }, ["เหมาะกับโฟลเดอร์ Drive ที่แขกอัปโหลดรูปเพิ่มระหว่างงาน รูปเดิมจะไม่ถูกดึงซ้ำ"]),
+        go
+      ]),
+      el("div", { className: "card" }, [
+        el("h3", {}, ["วิธีแชร์จาก Google Drive"]),
+        el("p", { className: "hint", style: "margin:0" }, ["คลิกขวาที่โฟลเดอร์หรือรูป → แชร์ → การเข้าถึงทั่วไป: \"ทุกคนที่มีลิงก์\" → คัดลอกลิงก์ แล้ววางด้านบน",
+          imports && !imports.sips ? " · เครื่องนี้ไม่ใช่ Mac: รูป HEIC จาก iPhone จะดึงไม่ได้" : ""]),
+        el("p", { className: "hint", style: "margin:6px 0 0" }, ["ลิงก์เว็บ: ถ้าเป็นลิงก์รูปโดยตรงจะได้รูปนั้น ถ้าเป็นหน้าเว็บจะดึงทุกรูปที่ใหญ่พอในหน้านั้น"])
+      ]),
+      el("h3", { style: "margin:18px 0 8px" }, ["ลิงก์ที่ดึงอยู่"]),
+      srcBox
+    ]);
+  }
+
+  /* photos added on the server (imports) join the draft, unless taken off here */
+  var serverVersion = null;
+  function absorb(raw) {
+    var cur = BS.merge(raw), added = 0;
+    cur.photos.forEach(function (p) {
+      if (!p.file || removed[p.file]) return;
+      if (!draft.photos.some(function (x) { return x.file === p.file; })) { draft.photos.push(clone(p)); added++; }
+      if (!pub.photos.some(function (x) { return x.file === p.file; })) pub.photos.push(clone(p));
+    });
+    cur.members.list.forEach(function (m) {
+      if (!m.file || removed["m:" + m.file]) return;
+      if (!draft.members.list.some(function (x) { return x.file === m.file; })) { draft.members.list.push(clone(m)); added++; }
+      if (!pub.members.list.some(function (x) { return x.file === m.file; })) pub.members.list.push(clone(m));
+    });
+    return added;
+  }
+  function watchServer() {
+    fetch("/api/version").then(function (r) { return r.json(); }).then(function (j) {
+      var was = serverVersion;
+      serverVersion = j.version;
+      if (was === null || was === j.version) return;
+      return fetch("/api/settings").then(function (r) { return r.json(); }).then(function (raw) {
+        var n = absorb(raw);
+        if (!n) return;
+        changed();
+        var typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+        if (tab === "photos" && !typing) refreshFiles().then(function () { renderPanel(); });
+        toast("มีรูปใหม่จากลิงก์ " + n + " รูป ขึ้นจอแล้ว");
+      });
+    }).catch(function () {}).then(function () { setTimeout(watchServer, 3000); });
+  }
+
+  /* ================= uploads ================= */
+  function addFiles(kind, names) {
+    names.forEach(function (n) {
+      if (kind === "photos") draft.photos.push({ file: n, where: "all", hidden: false });
+      else draft.members.list.push({ file: n, name: n.replace(/\.[^.]+$/, "").replace(/^\d+[\s._-]*/, "").replace(/[_-]+/g, " ").trim() });
+    });
+    changed(); renderPanel();
+  }
+  function unusedNotice(kind, unused) {
+    if (!unused.length) return null;
+    return el("div", { className: "notice" }, [
+      el("span", {}, ["มี " + unused.length + " รูปในโฟลเดอร์ " + kind + " ที่ยังไม่ได้ใช้"]),
+      el("button", { className: "btn small", on: { click: function () { addFiles(kind, unused); } } }, ["เพิ่มทั้งหมด"])
+    ]);
+  }
+  function dropzone(kind) {
+    var z = el("div", { className: "drop", on: {
+      click: function () { var f = $("file"); f.onchange = function () { upload(kind, f.files); f.value = ""; }; f.click(); },
+      dragover: function (e) { e.preventDefault(); z.classList.add("over"); },
+      dragleave: function () { z.classList.remove("over"); },
+      drop: function (e) { e.preventDefault(); z.classList.remove("over"); upload(kind, e.dataTransfer.files); }
+    } }, [el("b", {}, ["ลากรูปมาวางที่นี่"]), " หรือคลิกเพื่อเลือกไฟล์"]);
+    return z;
+  }
+  /* big phone photos are shrunk to 2000px so six screens stay smooth */
+  function shrink(file) {
+    if (!window.createImageBitmap || file.type === "image/gif") return Promise.resolve({ blob: file, name: file.name });
+    return createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bmp) {
+      var max = 2000, s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      if (s === 1 && /jpe?g/.test(file.type)) return { blob: file, name: file.name };
+      var c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      return new Promise(function (res) { c.toBlob(function (b) { res({ blob: b, name: file.name.replace(/\.[^.]+$/, "") + ".jpg" }); }, "image/jpeg", .9); });
+    });
+  }
+  function upload(kind, fileList) {
+    var list = Array.prototype.filter.call(fileList, function (f) { return /^image\//.test(f.type); });
+    if (!list.length) return toast("ไม่พบไฟล์รูป (รองรับ jpg, png, webp)", true);
+    var done = [], failed = 0;
+    toast("กำลังอัปโหลด " + list.length + " รูป...");
+    return list.reduce(function (p, f) {
+      return p.then(function () {
+        return shrink(f).then(function (x) {
+          return fetch("/api/upload?kind=" + kind + "&name=" + encodeURIComponent(x.name), { method: "POST", body: x.blob, headers: pinHeader() });
+        }).then(function (r) { return r.json(); }).then(function (j) { if (j.file) done.push(j.file); else failed++; }, function () { failed++; });
+      });
+    }, Promise.resolve()).then(function () {
+      return refreshFiles();
+    }).then(function () {
+      addFiles(kind, done);
+      toast("อัปโหลดแล้ว " + done.length + " รูป" + (failed ? " · ไม่สำเร็จ " + failed + " รูป" : ""), failed > 0);
+    });
+  }
+
+  /* ================= nav ================= */
+  function renderNav() {
+    var nav = $("nav"); nav.innerHTML = "";
+    TABS.forEach(function (t) {
+      nav.appendChild(el("button", { className: t.key === tab ? "on" : "", on: { click: function () { tab = t.key; renderNav(); renderPanel(true); } } },
+        [el("span", {}, [t.icon]), t.label]));
+    });
+  }
+  function renderPanel(reset) {
+    var p = $("panel"), top = p.scrollTop;
+    p.innerHTML = "";
+    PANELS[tab]().forEach(function (n) { if (n) p.appendChild(n); });
+    p.scrollTop = reset ? 0 : top;
+    EDITORS[0].show(tab === "team"); EDITORS[1].show(tab === "hero");
+    var sk = sideKey();
+    Object.keys(SIDE_ED).forEach(function (k) { SIDE_ED[k].show(tab === "screens" && k === sk && draft[k].mode === "custom"); });
+  }
+
+  /* ================= start ================= */
+  ensureAuth().then(function () {
+    return Promise.all([fetch("/api/settings").then(function (r) { return r.json(); }), refreshFiles()]);
+  }).then(function (r) {
+    pub = BS.merge(r[0]);
+    var saved = localStorage.getItem(KEY);
+    draft = saved ? BS.merge(JSON.parse(saved)) : clone(pub);
+    draft.display.brightness = pub.display.brightness;  // brightness and live state are always the server's
+    draft.live = clone(pub.live);
+    if (matchMedia("(min-width: 901px)").matches) buildPreview();
+    EDITORS.forEach(function (x) { x.mount({ host: $("preview"), el: el, toast: toast,
+      getDraft: function () { return draft; }, changed: changed,
+      refresh: function () { renderPanel(); }, files: function () { return files; } }); });
+    renderNav(); renderPanel(); syncBright(); changed(); pollStatus(); watchServer();
+    if (saved && JSON.stringify(draft) !== JSON.stringify(pub)) toast("โหลดการแก้ไขที่ค้างไว้ (ยังไม่เผยแพร่)");
+  }, function () {
+    document.body.innerHTML = "<p style='padding:40px'>เชื่อมต่อโปรแกรมไม่ได้ กรุณาดับเบิลคลิก start.command ก่อน</p>";
+  });
+})();
+</script>
+</body>
+</html>

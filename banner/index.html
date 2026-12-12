@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaiFai</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<script src="settings.js"></script>
+<script src="team.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #viewport { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #stage { position: relative; flex: none; overflow: hidden; font-family: 'Mitr', sans-serif; color: #fff; }
+  .abs { position: absolute; }
+  .still, .still * { animation-play-state: paused !important; }
+
+  /* ---------- background ---------- */
+  .bg, .bg > * { position: absolute; pointer-events: none; }
+  .bg { inset: 0; overflow: hidden; z-index: 0; }
+  .blob { border-radius: 50%; animation: drift 40s ease-in-out infinite alternate; will-change: transform, opacity; }
+  @keyframes drift {
+    0%   { transform: translate(0,0) scale(1); opacity: .85; }
+    33%  { transform: translate(9%,-7%) scale(1.18); opacity: 1; }
+    66%  { transform: translate(-4%,6%) scale(1.05); opacity: .7; }
+    100% { transform: translate(-8%,4%) scale(.92); opacity: .95; }
+  }
+  .swirl {
+    border-radius: 50%; opacity: .55;
+    -webkit-mask: radial-gradient(circle, transparent 6%, #000 22%, #000 40%, transparent 70%);
+            mask: radial-gradient(circle, transparent 6%, #000 22%, #000 40%, transparent 70%);
+    animation: spin 160s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .star { border-radius: 50%; background: #fff; box-shadow: 0 0 8px #fff; animation: tw 4s ease-in-out infinite; }
+  .spark { line-height: 1; animation: tw 5s ease-in-out infinite; }
+  @keyframes tw { 0%,100% { opacity: .12; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.25); } }
+
+  /* ---------- sparkle layers (display.sparkle 0-3) ---------- */
+  /* stage lights: soft beams swinging from above */
+  .beam { top: -12%; height: 125%; transform-origin: 50% 0; will-change: transform, opacity;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 50%, transparent); mask: linear-gradient(90deg, transparent, #000 50%, transparent);
+    animation: sweep 14s ease-in-out infinite alternate; }
+  @keyframes sweep { 0% { transform: rotate(-26deg); opacity: .35; } 50% { opacity: .9; } 100% { transform: rotate(26deg); opacity: .4; } }
+  /* bokeh: soft lights drifting up */
+  .bokeh { border-radius: 50%; will-change: transform, opacity; animation: rise 20s linear infinite; }
+  @keyframes rise { 0% { transform: translate(0,0) scale(.5); opacity: 0; } 12% { opacity: .75; } 80% { opacity: .5; }
+                    100% { transform: translate(var(--dx), var(--dy)) scale(1.1); opacity: 0; } }
+  /* glints: 4-point stars that flash and turn */
+  .glint { line-height: 1; will-change: transform, opacity; animation: glint 5s ease-in-out infinite; }
+  @keyframes glint { 0%, 62%, 100% { transform: scale(0) rotate(0deg); opacity: 0; }
+                     74% { transform: scale(1.15) rotate(45deg); opacity: 1; } 86% { transform: scale(.35) rotate(90deg); opacity: .5; } }
+  /* shooting stars: a holder sets the angle, the streak flies along it */
+  .shoot { height: 6px; transform-origin: 0 50%; }
+  .shoot i { position: absolute; left: 0; top: 0; height: 100%; width: 700px; border-radius: 6px; opacity: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.15) 40%, #fff); box-shadow: 0 0 18px rgba(255,255,255,.7);
+    animation: shoot 11s linear infinite; will-change: transform, opacity; }
+  @keyframes shoot { 0% { transform: translateX(0); opacity: 0; } 1% { opacity: 1; } 9% { transform: translateX(var(--len)); opacity: 0; } 100% { transform: translateX(var(--len)); opacity: 0; } }
+  /* sheen: a band of light gliding across now and then */
+  .sheen { top: -20%; height: 140%; will-change: transform;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.1) 45%, rgba(255,255,255,.18) 50%, rgba(255,255,255,.1) 55%, transparent);
+    animation: sheen 16s ease-in-out infinite; }
+  @keyframes sheen { 0% { transform: translateX(var(--from)) skewX(-20deg); } 35%, 100% { transform: translateX(var(--to)) skewX(-20deg); } }
+  .vignette { inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.6) 100%); }
+  .dim { inset: 0; background: #000; z-index: 50; pointer-events: none; position: absolute; }
+
+  /* ---------- polaroid ---------- */
+  .polaroid {
+    --p: 20px;
+    position: absolute; z-index: 3; box-sizing: border-box;
+    background: #efe9de; padding: var(--p) var(--p) calc(var(--p) * 3.2);
+    box-shadow: 0 30px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.2);
+    animation: bob 9s ease-in-out infinite;
+  }
+  @keyframes bob { 0%,100% { translate: 0 0; } 50% { translate: 0 -14px; } }
+  .polaroid::before {
+    content: ""; position: absolute; left: 50%; top: calc(var(--p) * -1.1);
+    width: 34%; height: calc(var(--p) * 2.1); transform: translateX(-50%) rotate(-4deg);
+    background: rgba(255,120,200,.55); box-shadow: 0 2px 6px rgba(0,0,0,.25);
+  }
+  .polaroid.t2::before { background: rgba(110,210,255,.5); transform: translateX(-50%) rotate(5deg); }
+  .polaroid.t3::before { background: rgba(255,210,90,.55); }
+  .ph { position: relative; width: 100%; overflow: hidden; background: #2a1d44; }
+  .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.1s ease; }
+  .ph img.now { transition: none; }
+  .ph img.kb { animation: kb var(--kb, 8s) linear forwards; }
+  @keyframes kb { from { transform: scale(1); } to { transform: scale(1.09); } }
+  .cap, .tk-cap {
+    position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--p) * 3.2); padding: 0 var(--p); box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.15;
+    font-family: 'Itim', 'Mitr', cursive; color: #5a2f7a; overflow: hidden; transition: opacity .6s ease;
+  }
+  .cap span, .tk-cap span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+  /* ---------- team frame ---------- */
+  .team { z-index: 2; box-sizing: border-box; border-radius: 70px; border: 9px solid transparent; }
+  .team-label {
+    position: absolute; left: 50%; top: 0; transform: translate(-50%, -55%);
+    padding: 14px 70px; border-radius: 999px; white-space: nowrap;
+    font-family: 'Kanit', sans-serif; font-weight: 800; font-size: 64px; letter-spacing: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+  }
+  .grid { display: flex; flex-wrap: wrap; justify-content: center; }
+  .card { box-sizing: border-box; background: #efe9de; border-radius: 8px; padding: 14px 14px 0; box-shadow: 0 16px 30px rgba(0,0,0,.5); }
+  .card .ph { aspect-ratio: 3 / 4; border-radius: 3px; }
+  .card .name {
+    height: 58px; display: flex; align-items: center; justify-content: center;
+    color: #3b2560; font-size: 34px; font-weight: 500; white-space: nowrap; overflow: hidden;
+  }
+
+  /* ---------- titles ---------- */
+  .float { animation: float 7s ease-in-out infinite; }
+  .tk-slot { animation: bob 9s ease-in-out infinite; }
+  @keyframes float { 0%,100% { translate: 0 0; } 50% { translate: 0 -18px; } }
+  .title { z-index: 2; text-align: center; display: flex; flex-direction: column; align-items: center; }
+
+  /* ---------- agenda ---------- */
+  .agenda { display: flex; flex-direction: column; gap: .28em; }
+  .ag-row { display: flex; align-items: center; gap: .55em; padding: .32em .55em; border-radius: .45em; }
+  .ag-row.past { opacity: .38; }
+  .ag-row.now { background: var(--now-bg); box-shadow: 0 0 .7em var(--now-glow); }
+  .ag-time { font-family: 'Kanit', sans-serif; font-weight: 800; width: 3.1em; flex: none; color: #ffd23c; }
+  .ag-row.now .ag-time { color: #fff; }
+  .ag-body { flex: 1; min-width: 0; }
+  .ag-title { font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ag-note { font-size: .52em; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ag-badge { font-size: .42em; padding: .3em .9em; border-radius: 99px; background: #fff; color: #2a0b4a; font-weight: 700; white-space: nowrap; flex: none; }
+  .ag-badge.next { background: rgba(255,255,255,.14); color: #fff; }
+  .ag-empty { opacity: .6; text-align: center; padding: 1em 0; }
+
+  /* ---------- live overlays ---------- */
+  .ov { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; transition: opacity .8s ease; }
+  .ov-dark { background: rgba(6,3,16,.88); }
+  .ov-black { background: #000; z-index: 60; }
+  .ov.in { animation: ovIn .8s ease both; }
+  @keyframes ovIn { from { opacity: 0; } }
+  /* main screen left half: cross-fade when the team/agenda choice changes */
+  .lp-in { animation: lpIn 1.2s ease; }
+  .lp-out { animation: lpOut 1.2s ease forwards; pointer-events: none; }
+  .still .lp-in, .still .lp-out { animation-play-state: running !important; }
+  @keyframes lpIn { from { opacity: 0; } }
+  @keyframes lpOut { to { opacity: 0; } }
+
+  /* ---------- preview page ---------- */
+  body.preview { overflow: auto; background: #14121c; font-family: 'Mitr', sans-serif; color: #ddd; }
+  .pv { padding: 24px 40px 60px; }
+  .pv h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  .pv p { margin: 0 0 18px; font-size: 14px; color: #a9a3bb; }
+  .pv a { color: #ff8ee0; }
+  .pv .lbl { font-size: 13px; color: #a9a3bb; margin: 14px 0 6px; }
+  .pv .frame { position: relative; overflow: hidden; background: #000; border-radius: 6px; }
+  .pv iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; }
+  .pv .row { display: flex; gap: 20px; }
+  .msg { color: #fff; font: 28px 'Mitr', sans-serif; padding: 60px; text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage"></div></div>
+
+<script>
+(function () {
+  "use strict";
+  var BS = window.BannerSettings;
+  document.head.appendChild(document.createElement("style")).textContent = BS.TEXT_CSS + TeamKit.CSS;
+
+  var qs = new URLSearchParams(location.search);
+  var screen = (qs.get("screen") || "preview").toLowerCase();
+  var draft = qs.has("draft");
+  var sideN = 1;
+  var m = screen.match(/^side(\d)?$/);
+  if (m) { sideN = Math.min(5, Math.max(1, +(m[1] || qs.get("n") || 1))); screen = "side"; }
+
+  var stage = document.getElementById("stage");
+  var S, R, timers = [], fits = [], manual = 0, lastRaw = null, frozen = false;
+
+  /* ================= helpers ================= */
+  function el(tag, cls, parent) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function css(e, o) { for (var k in o) e.style[k] = (typeof o[k] === "number" && !/opacity|zIndex|fontWeight/.test(k)) ? o[k] + "px" : o[k]; return e; }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function rnd(a, b) { return a + R() * (b - a); }
+  function shuffle(arr, seed) {
+    var r = mulberry32(seed), a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function enc(p) { return p.split("/").map(encodeURIComponent).join("/"); }
+
+  /* Animations take their phase from the wall clock, so a rebuild (new settings)
+     continues every motion where it was instead of jumping. */
+  function animate(e, seconds, offset) {
+    var mot = +S.display.motion || 0;
+    var dur = seconds / (mot || 1);
+    e.style.animationDuration = dur + "s";
+    e.style.animationDelay = -(((Date.now() / 1000) + (offset || 0)) % dur) + "s";
+    return e;
+  }
+
+  var HUES = [320, 265, 195, 25, 165, 345, 235, 45];
+  function svgURI(svg) { return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); }
+  function photoPlaceholder(i) {
+    var h1 = HUES[i % HUES.length], h2 = (h1 + 50) % 360;
+    return svgURI(
+      "<svg xmlns='http://www.w3.org/2000/svg' width='800' height='800'>" +
+      "<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>" +
+      "<stop offset='0' stop-color='hsl(" + h1 + ",65%,48%)'/><stop offset='1' stop-color='hsl(" + h2 + ",70%,22%)'/></linearGradient></defs>" +
+      "<rect width='800' height='800' fill='url(#g)'/>" +
+      "<circle cx='560' cy='250' r='90' fill='rgba(255,255,255,.25)'/>" +
+      "<path d='M0 620 L250 380 L450 560 L560 470 L800 660 L800 800 L0 800Z' fill='rgba(0,0,0,.25)'/>" +
+      "<text x='400' y='430' font-family='sans-serif' font-size='70' fill='rgba(255,255,255,.85)' text-anchor='middle'>รูปที่ " + (i + 1) + "</text></svg>");
+  }
+  function memberPlaceholder(i) {
+    var h1 = HUES[(i * 3) % HUES.length];
+    return svgURI(
+      "<svg xmlns='http://www.w3.org/2000/svg' width='600' height='800'>" +
+      "<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'>" +
+      "<stop offset='0' stop-color='hsl(" + h1 + ",45%,62%)'/><stop offset='1' stop-color='hsl(" + h1 + ",50%,35%)'/></linearGradient></defs>" +
+      "<rect width='600' height='800' fill='url(#g)'/>" +
+      "<circle cx='300' cy='320' r='130' fill='rgba(255,255,255,.55)'/>" +
+      "<path d='M60 800 C80 560 520 560 540 800Z' fill='rgba(255,255,255,.55)'/></svg>");
+  }
+
+  /* swap image inside a .ph box; the first image of a fresh build appears without a fade */
+  function swap(ph, src, kbMs) {
+    var imgs = ph.querySelectorAll("img");
+    var first = ph._src === undefined;
+    if (ph._src === src) return;
+    var cur = ph._cur || 0, next = first ? cur : 1 - cur, nx = imgs[next];
+    ph._src = src;
+    nx.classList.toggle("now", first);
+    nx.src = src;
+    var show = function () {
+      if (ph._src !== src) return;
+      if (kbMs) { nx.classList.remove("kb"); void nx.offsetWidth; nx.style.setProperty("--kb", kbMs + "ms"); nx.classList.add("kb"); }
+      nx.style.opacity = 1;
+      if (!first) { imgs[cur].classList.remove("now"); imgs[cur].style.opacity = 0; }
+      ph._cur = next;
+      if (ph._capEl) setCap(ph._capEl, CAPS[src] || ph._capDef || "");
+    };
+    (nx.decode ? nx.decode() : Promise.resolve()).then(show, show);
+  }
+  /* captions: per-photo text (photo list) wins over the polaroid's default */
+  var CAPS = {};
+  function setCap(c, str) {
+    var sp = c.firstChild || c.appendChild(document.createElement("span"));
+    if (sp.textContent === str) return;
+    sp.textContent = str;
+  }
+  function makePh(parent, aspect) {
+    var ph = el("div", "ph", parent);
+    if (aspect) ph.style.aspectRatio = aspect;
+    el("img", "", ph); el("img", "", ph);
+    return ph;
+  }
+
+  /* run fn(tick) on wall-clock boundaries -> all screens change together */
+  function everyClock(period, fn, delay) {
+    delay = delay || 0;
+    function schedule() {
+      var now = Date.now() - delay;
+      var wait = (Math.floor(now / period) + 1) * period - now;
+      timers.push(setTimeout(function () { fn(Math.floor((Date.now() - delay) / period) + manual); schedule(); }, wait + 20));
+    }
+    fn(Math.floor((Date.now() - delay) / period) + manual, true);
+    if (!frozen) schedule();   // "pause" live mode: show the current frame, no further ticks
+  }
+  function later(fn, ms) { if (ms) timers.push(setTimeout(fn, ms)); else fn(); }
+
+  function fit(e, maxW) {
+    e.style.fontSize = e._base + "px";
+    var w = e.scrollWidth;
+    if (w > maxW) e.style.fontSize = (e._base * maxW / w) + "px";
+  }
+  function fitAll() { fits.forEach(function (f) { fit(f[0], f[1]); }); TeamKit.fitAll(stage); }
+  if (document.fonts) document.fonts.addEventListener("loadingdone", fitAll);
+
+  function text(parent, role, str, px, maxW) {
+    var e = BS.makeText(document, S.type[role], str, px);
+    parent.appendChild(e);
+    e._base = parseFloat(e.style.fontSize);
+    fits.push([e, maxW]);
+    return e;
+  }
+
+  /* ================= background ================= */
+  function buildBg(W, H, T) {
+    stage.style.background = T.base;
+    var bg = el("div", "bg", stage);
+    var S0 = Math.max(W, H);
+    var spots = [[.12, .2, .75], [.7, .15, .8], [.5, .9, .7], [.95, .85, .55], [.3, .8, .6], [.85, .45, .45]];
+    spots.forEach(function (b, i) {
+      var s = b[2] * S0;
+      animate(css(el("div", "blob", bg), {
+        width: s, height: s, left: b[0] * W - s / 2, top: b[1] * H - s / 2,
+        background: "radial-gradient(circle, " + T.blobs[i % T.blobs.length] + " 0%, transparent 68%)"
+      }), 20 + i * 4, i * 9);
+    });
+    var L = sparkleLevel();
+    var sw = S0 * 1.5, c = T.swirl;
+    animate(css(el("div", "swirl", bg), {
+      width: sw, height: sw, left: W / 2 - sw / 2, top: H / 2 - sw / 2,
+      background: "conic-gradient(from 0deg, transparent 0%, " + c[0] + " 10%, transparent 22%, " + c[1] + " 38%, transparent 50%, " +
+        c[2] + " 64%, transparent 76%, " + c[3] + " 88%, transparent 100%)"
+    }), 90);
+
+    if (L >= 2) {   // stage lights from the top edge
+      var nBeams = Math.max(2, Math.round(W / 800));
+      for (var bi = 0; bi < nBeams; bi++) {
+        var bw = Math.min(W, H) * .32, col0 = T.frame[bi % T.frame.length];
+        animate(css(el("div", "beam", bg), {
+          left: (bi + .5) * W / nBeams - bw / 2, width: bw,
+          background: "linear-gradient(180deg, " + col0 + (L >= 3 ? "aa" : "77") + ", transparent 80%)"
+        }), 12 + (bi % 3) * 3, bi * 5.3);
+      }
+    }
+    if (L) {
+      var Mpx = W * H / 1e6;
+      var nBokeh = Math.round(Mpx * [0, 1.5, 3, 5][L]);
+      for (var k = 0; k < nBokeh; k++) {
+        var bs = rnd(80, 260), bc = T.sparks[k % T.sparks.length];
+        var bk = css(el("div", "bokeh", bg), { width: bs, height: bs, left: rnd(-bs / 2, W), top: rnd(H * .3, H + bs),
+          background: "radial-gradient(circle, " + bc + "99 0%, " + bc + "33 45%, transparent 70%)" });
+        bk.style.setProperty("--dx", rnd(-200, 200) + "px");
+        bk.style.setProperty("--dy", -rnd(H * .5, H * .9) + "px");
+        animate(bk, rnd(16, 28), rnd(0, 28));
+      }
+      var nGlint = Math.round(Mpx * [0, 1, 2, 3.5][L]);
+      for (var g = 0; g < nGlint; g++) {
+        var gc = T.sparks[g % T.sparks.length], gl = el("div", "glint", bg);
+        gl.textContent = "✦";
+        animate(css(gl, { left: rnd(0, W), top: rnd(0, H), fontSize: rnd(60, 160), color: gc,
+          textShadow: "0 0 18px " + gc + ", 0 0 40px " + gc }), rnd(3.5, 7), rnd(0, 7));
+      }
+      var sh = el("div", "sheen", bg);
+      css(sh, { left: 0, width: W * .35 });
+      sh.style.setProperty("--from", -W * .5 + "px");
+      sh.style.setProperty("--to", W * 1.2 + "px");
+      animate(sh, L >= 3 ? 11 : 16);
+    }
+    if (L >= 2) {   // shooting stars across the upper sky
+      var nShoot = Math.max(1, Math.round(W / 1300)) + (L >= 3 ? 1 : 0);
+      for (var q = 0; q < nShoot; q++) {
+        var len = Math.min(W, H) * rnd(.7, 1.1);
+        var holder = css(el("div", "shoot", bg), { left: rnd(0, W * .7), top: rnd(0, H * .35), width: len, transform: "rotate(" + rnd(15, 35) + "deg)" });
+        var streak = el("i", "", holder);
+        streak.style.setProperty("--len", len + "px");
+        animate(streak, rnd(9, 15), q * 4.1);
+      }
+    }
+
+    if (L) {
+      var nStars = Math.round(W * H / 40000 * [0, .7, 1, 1.5][L]);
+      for (var i = 0; i < nStars; i++) {
+        var sz = rnd(2, 6);
+        animate(css(el("div", "star", bg), { width: sz, height: sz, left: rnd(0, W), top: rnd(0, H) }), rnd(2.5, 6), rnd(0, 6));
+      }
+      var nSp = Math.round(W * H / 400000 * [0, .7, 1, 1.5][L]);
+      for (var j = 0; j < nSp; j++) {
+        var sp = el("div", "spark", bg), col = T.sparks[j % T.sparks.length];
+        sp.textContent = "✦";
+        animate(css(sp, { left: rnd(0, W), top: rnd(0, H), fontSize: rnd(30, 110), color: col, textShadow: "0 0 20px " + col }), rnd(3, 7), rnd(0, 7));
+      }
+    }
+    el("div", "vignette", bg);
+    css(el("div", "dim", stage), { opacity: Math.min(.9, Math.max(0, 1 - (+S.display.brightness || 1))) });
+  }
+
+  /* 0 off · 1 a little · 2 medium · 3 a lot; old settings with stars off count as 0 */
+  function sparkleLevel() {
+    var v = S.display.sparkle;
+    if (v == null) return S.display.stars === false ? 0 : 2;
+    return Math.max(0, Math.min(3, Math.round(+v) || 0));
+  }
+
+  function buildTitle(parent, sizes, maxW) {
+    var t = el("div", "title", parent);
+    if (S.text.top) text(t, "top", S.text.top, sizes[0], maxW);
+    if (S.text.main) text(t, "main", S.text.main, sizes[1], maxW);
+    if (S.text.sub) text(t, "sub", S.text.sub, sizes[2], maxW);
+    return t;
+  }
+
+  function polaroid(parent, o) {
+    var p = el("div", "polaroid t" + (1 + (o.i % 3)), parent);
+    css(p, { left: o.x, top: o.y, width: o.w, transform: "rotate(" + o.r + "deg)" });
+    animate(p, 9, o.i * 1.7);
+    p.style.setProperty("--p", Math.round(o.w * .055) + "px");
+    var ph = makePh(p, o.aspect || "1 / 1");
+    var c = el("div", "cap", p);
+    css(c, { fontSize: Math.round(o.w * .072) });
+    ph._capEl = c; ph._capDef = o.cap || "";
+    setCap(c, ph._capDef);
+    return ph;
+  }
+
+  /* ================= shared blocks ================= */
+  function frameStyle(T) {
+    var f = T.frame;
+    return {
+      background: "linear-gradient(rgba(16,8,40,.62), rgba(16,8,40,.62)) padding-box, linear-gradient(135deg, " + f[0] + ", " + f[1] + " 35%, " + f[2] + " 65%, " + f[3] + ") border-box",
+      boxShadow: "0 0 90px " + f[1] + "73, 0 0 30px " + f[0] + "59"
+    };
+  }
+  function frameLabel(parent, T, str) {
+    if (!str) return;
+    var f = T.frame;
+    css(el("div", "team-label", parent), { background: "linear-gradient(90deg, " + f[0] + ", " + f[1] + ", " + f[2] + ")" }).textContent = str;
+  }
+  function fmtMin(m) {
+    if (m < 60) return m + " นาที";
+    return Math.floor(m / 60) + " ชม." + (m % 60 ? " " + (m % 60) + " นาที" : "");
+  }
+
+  /* agenda list; redraws itself so "now" follows the clock */
+  function buildAgenda(parent, T, rows) {
+    var box = el("div", "agenda", parent);
+    box.style.setProperty("--now-bg", "linear-gradient(90deg, " + T.frame[0] + "66, " + T.frame[1] + "55)");
+    box.style.setProperty("--now-glow", T.frame[0] + "66");
+    function draw() {
+      box.innerHTML = "";
+      var items = S.agenda.items, st = BS.agendaState(S);
+      if (!items.length) { el("div", "ag-empty", box).textContent = "ยังไม่มีกำหนดการ"; return; }
+      var start = Math.max(0, Math.min(Math.max(st.cur, 0) - 1, items.length - rows));
+      items.slice(start, start + rows).forEach(function (it, k) {
+        var i = start + k;
+        var row = el("div", "ag-row" + (i === st.cur ? " now" : i < st.cur ? " past" : ""), box);
+        el("div", "ag-time", row).textContent = it.time || "";
+        var body = el("div", "ag-body", row);
+        el("div", "ag-title", body).textContent = it.title || "";
+        if (it.note) el("div", "ag-note", body).textContent = it.note;
+        if (i === st.cur) el("div", "ag-badge", row).textContent = "ตอนนี้";
+        else if (i === st.next) el("div", "ag-badge next", row).textContent = st.toNext ? "อีก " + fmtMin(st.toNext) : "ถัดไป";
+      });
+    }
+    draw();
+    timers.push(setInterval(draw, 20000));
+    return box;
+  }
+
+  function memberCard(parent, width, nameH) {
+    var card = css(el("div", "card", parent), { width: width, transform: "rotate(" + rnd(-2, 2).toFixed(2) + "deg)" });
+    var ph = makePh(card);
+    var nm = el("div", "name", card);
+    if (!S.members.showNames) css(nm, { height: nameH });
+    return { ph: ph, nm: nm, card: card };
+  }
+  /* slot(list, page, k) -> member for card k. With members.shuffle on, every
+     round (all pages once) uses a new random order seeded by the clock, so all
+     screens agree and nobody repeats within a round. */
+  function runMembers(cards, members, slot, staggerMs) {
+    var pages = Math.max(1, Math.ceil(members.length / 10));
+    var mix = S.members.shuffle && members.length > 1;
+    function show(t, first) {
+      var page = ((t % pages) + pages) % pages;
+      var list = mix ? shuffle(members, 7919 * Math.floor(t / pages) + 13) : members;
+      cards.forEach(function (c, k) {
+        var mm = slot(list, page, k);
+        later(function () {
+          c.card.style.visibility = mm ? "" : "hidden";
+          if (!mm) return;
+          swap(c.ph, mm.src);
+          c.nm.textContent = S.members.showNames ? mm.name : "";
+        }, first ? 0 : k * staggerMs);
+      });
+    }
+    if (pages > 1 || mix) everyClock(Math.max(4, +S.timing.memberPageSeconds || 12) * 1000, show);
+    else show(0, true);
+  }
+
+  /* a region laid out in the editor (OUR TEAM or the right side): one layer per
+     page, pages crossfade; slideshow slots rotate through the photos */
+  function buildRegion(key, T, src) {
+    var R = TeamKit.REGIONS[key], data = S[key];
+    var box = css(el("div", "abs", stage), { left: R.LEFT, top: R.TOP, width: R.CW, height: R.CH, zIndex: 2 });
+    var ctx = { members: TeamKit.members(S.members.list), theme: T, settings: S, slots: [] };
+    var pages = data.pages.map(function (p) {
+      var pg = css(el("div", "abs", box), { left: 0, top: 0, width: R.CW, height: R.CH, transition: "opacity 1.2s ease" });
+      p.elements.forEach(function (e) { pg.appendChild(TeamKit.render(document, e, ctx)); });
+      return pg;
+    });
+    box.querySelectorAll(".float").forEach(function (n, k) { animate(n, 7, k * 2.3); });
+    var slots = ctx.slots.map(function (ph, k) {
+      el("img", "", ph); el("img", "", ph);
+      ph._capEl = ph.parentNode.querySelector(".tk-cap"); ph._capDef = "";
+      animate(ph.parentNode, 9, k * 1.7);
+      return ph;
+    });
+    if (slots.length) {
+      var photos = src.photos, shift = (sideN - 1 > 0 ? sideN - 1 : 0) * slots.length;   // small screens: each its own photos
+      everyClock(slideMs(), function (t, first) {
+        slots.forEach(function (ph, k) {
+          later(function () { var n = photos.length; swap(ph, photos[(((t * slots.length + k + shift) % n) + n) % n]); }, first ? 0 : k * 280);
+        });
+      });
+    }
+    if (pages.length > 1) {
+      everyClock(Math.max(4, +S.timing.memberPageSeconds || 12) * 1000, function (t) {
+        var k = ((t % pages.length) + pages.length) % pages.length;
+        pages.forEach(function (p, i) { p.style.opacity = i === k ? 1 : 0; });
+      });
+    }
+    return box;
+  }
+
+  /* ================= MAIN 3840 x 1920 ================= */
+  function buildMain(src, T) {
+    var W = 3840, H = 1920;
+    setStage(W, H);
+    buildBg(W, H, T);
+
+    var COLS = 5, CARD_W = 300, GAP = 38, PAD = 64;
+    var frameW = COLS * CARD_W + (COLS - 1) * GAP + PAD * 2 + 18;
+    var panels = [];
+    var left = BS.LEFT_MODES[S.live.left] ? S.live.left : "team";   // set only from the live panel
+
+    if (left !== "agenda" && TeamKit.isCustom(S.team)) panels.push(buildRegion("team", T, src));
+    else if (left !== "agenda") {
+      var team = css(el("div", "abs team", stage), Object.assign({
+        left: 90, width: frameW, top: H / 2, transform: "translateY(-50%)",
+        padding: (PAD + 20) + "px " + PAD + "px " + PAD + "px"
+      }, frameStyle(T)));
+      frameLabel(team, T, S.text.team);
+      var grid = css(el("div", "grid", team), { gap: GAP + "px" });
+      var members = src.members, cards = [];
+      for (var i = 0; i < Math.min(10, members.length); i++) cards.push(memberCard(grid, CARD_W, 44));
+      runMembers(cards, members, function (list, page, k) { return list[page * 10 + k]; }, 120);
+      panels.push(team);
+    }
+    if (left !== "team") {
+      var ag = css(el("div", "abs team", stage), Object.assign({
+        left: 90, width: frameW, top: H / 2, transform: "translateY(-50%)",
+        padding: "120px 70px 80px", fontSize: "80px"
+      }, frameStyle(T)));
+      frameLabel(ag, T, S.agenda.title);
+      buildAgenda(ag, T, 7);
+      panels.push(ag);
+    }
+    panels.forEach(function (p) { p.classList.add("lp"); });
+    leftMode = left;
+    if (panels.length === 2) {
+      panels.forEach(function (p) { p.style.transition = "opacity 1.2s ease"; });
+      everyClock(Math.max(5, +S.live.leftSeconds || 20) * 1000, function (t) {
+        panels.forEach(function (p, k) { p.style.opacity = (((t % 2) + 2) % 2) === k ? 1 : 0; });
+      });
+    }
+
+    if (TeamKit.isCustom(S.hero)) { buildRegion("hero", T, src); return; }
+
+    var frameRight = 90 + frameW, rightX = 2520;
+    var verBox = css(el("div", "abs float", stage), { left: frameRight, width: rightX - frameRight, top: H / 2 - 290, display: "flex", justifyContent: "center", zIndex: 2 });
+    animate(verBox, 7);
+    if (S.text.version) text(verBox, "version", S.text.version, 430, rightX - frameRight - 20);
+
+    var title = buildTitle(stage, [110, 230, 150], 1260);
+    css(title, { position: "absolute", left: rightX, width: 1300, top: H / 2, transform: "translateY(-48%)" });
+
+    var slots = [
+      { x: 2530, y: 120, w: 320, r: -8 },
+      { x: 2960, y: 60,  w: 270, r: 5 },
+      { x: 3410, y: 100, w: 340, r: 8 },
+      { x: 2520, y: 1330, w: 350, r: -6 },
+      { x: 2990, y: 1460, w: 290, r: 4 },
+      { x: 3400, y: 1320, w: 370, r: -7 },
+      { x: frameRight + 110, y: 110, w: 270, r: -5 },
+      { x: frameRight + 150, y: 1450, w: 290, r: 6 }
+    ];
+    var photos = src.photos;
+    var phs = slots.map(function (s, k) { s.i = k; return polaroid(stage, s); });
+    everyClock(slideMs(), function (t, first) {
+      phs.forEach(function (ph, k) {
+        later(function () {
+          var n = photos.length;
+          swap(ph, photos[(((t * phs.length + k) % n) + n) % n]);
+        }, first ? 0 : k * 280);
+      });
+    });
+  }
+
+  /* ================= SIDE 1080 x 1920 ================= */
+  /* content top on a small screen: [under the event name, centred without it] */
+  var SIDE_TOP = { photos: [690, 330], members: [760, 560], agenda: [770, 500], text: [640, 120] };
+  function sideTop(cfg) { var t = SIDE_TOP[cfg.mode] || SIDE_TOP.photos; return t[cfg.head === false ? 1 : 0]; }
+  var SIDE = {
+    photos: function (src, n, cfg) {
+      var w = 860, photos = src.photos;
+      var ph = polaroid(stage, { i: n, x: (1080 - w) / 2, y: sideTop(cfg), w: w, r: (n % 2 ? -2.5 : 2.5), aspect: "4 / 5", cap: cfg.caption });
+      ph.parentNode.style.animation = "none";
+      var len = photos.length, ms = slideMs();
+      var offset = Math.floor(len * (n - 1) / 5) + 3;
+      everyClock(ms, function (t) {
+        swap(ph, photos[(((t + offset) % len) + len) % len], ms + 1500);
+      }, (n - 1) * (+S.timing.sideStaggerMs || 0));
+    },
+    members: function (src, n, cfg) {
+      var row = css(el("div", "abs", stage), { left: 0, width: 1080, top: sideTop(cfg), display: "flex", justifyContent: "center", gap: "40px", zIndex: 2 });
+      var cards = [memberCard(row, 470, 50), memberCard(row, 470, 50)];
+      cards.forEach(function (c) { css(c.nm, { fontSize: 46 }); });
+      var m = src.members;
+      // same pages as the main screen; screen n shows members 2n-1 and 2n of each page
+      runMembers(cards, m, function (list, page, k) { return list[(page * 10 + (n - 1) * 2 + k) % list.length]; }, 200);
+    },
+    agenda: function (src, n, cfg, T) {
+      var ag = css(el("div", "abs team", stage), Object.assign({
+        left: 50, width: 980, top: sideTop(cfg), padding: "90px 44px 50px", fontSize: "50px"
+      }, frameStyle(T)));
+      frameLabel(ag, T, S.agenda.title);
+      buildAgenda(ag, T, 7);
+    },
+    text: function (src, n, cfg) {
+      var top = sideTop(cfg);
+      var box = css(el("div", "abs title", stage), { left: 0, width: 1080, top: top, height: 1820 - top, justifyContent: "center", gap: "20px" });
+      (cfg.text || "").split("\n").filter(function (l) { return l.trim(); }).forEach(function (l, i) {
+        text(box, i === 0 ? "main" : "sub", l, i === 0 ? 150 : 100, 960);
+      });
+    }
+  };
+
+  function buildSide(src, n, T) {
+    setStage(1080, 1920);
+    buildBg(1080, 1920, T);
+    var lay = S.screens.same ? "side" : "side" + n;   // laid out in the editor: shared or this screen's own
+    if (TeamKit.isCustom(S[lay])) return buildRegion(lay, T, src);
+    var cfg = BS.sideCfg(S, n) || {};
+    if (cfg.head !== false) {
+      var head = css(el("div", "abs", stage), { left: 0, width: 1080, top: 90, display: "flex", flexDirection: "column", alignItems: "center", zIndex: 2 });
+      if (S.text.version) text(head, "version", S.text.version, 150, 940);
+      buildTitle(head, [70, 140, 92], 940);
+    }
+    (SIDE[cfg.mode] || SIDE.photos)(src, n, cfg, T);
+  }
+
+  function slideMs() { return Math.max(2, +S.timing.slideSeconds || 6) * 1000; }
+
+  /* ================= live overlays ================= */
+  var OVERLAYS = {
+    black: function () { return el("div", "ov ov-black"); },
+    announce: function (W) {
+      var lines = (S.live.message || "").split("\n").filter(function (l) { return l.trim(); });
+      if (!lines.length && !S.live.sub) return null;
+      var o = el("div", "ov ov-dark"), big = W > 2000, maxW = W * .86;
+      lines.forEach(function (l) { text(o, "main", l, big ? 400 : 170, maxW); });
+      if (S.live.sub) text(o, "sub", S.live.sub, big ? 210 : 100, maxW);
+      return o;
+    },
+    pin: function (W) {
+      if (!S.live.photo) return null;
+      var o = el("div", "ov ov-dark"), big = W > 2000;
+      var ph = polaroid(o, { i: 0, x: 0, y: 0, w: big ? 1500 : 820, r: -2, aspect: big ? "4 / 3" : "4 / 5" });
+      css(ph.parentNode, { position: "relative", left: "auto", top: "auto", animation: "none" });
+      swap(ph, enc("photos/" + S.live.photo));
+      return o;
+    }
+  };
+  var ovKey = "normal";
+  function liveKey() {
+    var L = S.live;
+    return L.mode === "announce" ? "a:" + L.message + "|" + L.sub : L.mode === "pin" ? "p:" + L.photo : L.mode;
+  }
+  function applyOverlay(prev) {
+    var key = liveKey(), make = OVERLAYS[S.live.mode];
+    var ov = make && make(stageW, stageH);
+    if (ov) { if (key !== ovKey) ov.classList.add("in"); stage.appendChild(ov); }
+    if (prev && key !== ovKey) {     // let the old overlay fade out over the new frame
+      prev.classList.remove("in");
+      prev.classList.add("out");
+      stage.appendChild(prev);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { prev.style.opacity = 0; }); });
+      setTimeout(function () { prev.remove(); }, 900);
+    }
+    ovKey = key;
+  }
+
+  /* ================= stage scaling ================= */
+  var stageW = 0, stageH = 0;
+  function setStage(W, H) { stageW = W; stageH = H; css(stage, { width: W, height: H }); fitWin(); }
+  function fitWin() { if (stageW) stage.style.transform = "scale(" + Math.min(innerWidth / stageW, innerHeight / stageH) + ")"; }
+  addEventListener("resize", fitWin);
+
+  /* ================= render ================= */
+  function sources() {
+    var where = screen === "main" ? "main" : "side";
+    var visible = S.photos.filter(function (p) { return p && p.file && !p.hidden; });
+    var mine = visible.filter(function (p) { return (p.where || "all") === "all" || p.where === where; });
+    CAPS = {};
+    S.photos.forEach(function (p) { if (p && p.file && p.caption) CAPS[enc("photos/" + p.file)] = p.caption; });
+    var photos = (mine.length ? mine : visible).map(function (p) { return enc("photos/" + p.file); });
+    if (!photos.length) photos = Array.from({ length: 12 }, function (_, i) { return photoPlaceholder(i); });
+    else if (S.timing.shuffle) photos = shuffle(photos, 20261210);
+
+    var members = S.members.list.filter(function (x) { return x && x.file; }).map(function (x) { return { src: enc("members/" + x.file), name: x.name || "" }; });
+    if (!members.length) members = Array.from({ length: 10 }, function (_, i) { return { src: memberPlaceholder(i), name: "สมาชิก " + (i + 1) }; });
+    return { photos: photos, members: members };
+  }
+
+  var leftMode = null;
+  // The stage is rebuilt on every change; when the main screen's left half switches
+  // (team / agenda / both), keep the old panels a moment and fade them out over the new ones.
+  function fadeLeft(prev, prevMode) {
+    if (!prev.length || prevMode === null || prevMode === leftMode) return;
+    var now = stage.querySelectorAll(".lp");
+    now.forEach(function (p) { p.classList.add("lp-in"); });
+    var anchor = now[now.length - 1];
+    prev.forEach(function (p) {
+      p.classList.remove("lp", "lp-in");
+      p.classList.add("lp-out");
+      anchor ? anchor.after(p) : stage.appendChild(p);
+    });
+    setTimeout(function () {
+      prev.forEach(function (p) { p.remove(); });
+      now.forEach(function (p) { p.classList.remove("lp-in"); });
+    }, 1300);
+  }
+
+  function render(raw) {
+    lastRaw = raw;
+    S = BS.merge(raw);
+    R = mulberry32(7 + sideN);
+    frozen = S.live.mode === "pause";
+    timers.forEach(clearTimeout);
+    timers = []; fits = [];
+    var prevOv = stage.querySelector(".ov:not(.out)");
+    var prevLeft = Array.from(stage.querySelectorAll(".lp")), prevMode = leftMode;
+    stage.innerHTML = "";
+    stage.classList.toggle("still", !(+S.display.motion));
+    var T = BS.THEMES[S.theme] || BS.THEMES.night;
+    var src = sources();
+    if (screen === "main") buildMain(src, T);
+    else buildSide(src, sideN, T);
+    fadeLeft(prevLeft, prevMode);
+    applyOverlay(prevOv);
+    fitAll();
+    if (document.fonts) document.fonts.ready.then(fitAll);
+  }
+
+  /* ================= preview page ================= */
+  function buildPreview() {
+    document.body.classList.add("preview");
+    document.getElementById("viewport").remove();
+    var base = location.href.split("?")[0].split("#")[0];
+    var pv = el("div", "pv", document.body);
+    pv.innerHTML =
+      "<h1>PaiFai — พรีวิวทุกจอ</h1>" +
+      "<p><a href='admin.html'>ไปหน้าหลังบ้าน</a> &nbsp;|&nbsp; เปิดแต่ละจอแบบเต็มจอ: " +
+      "<a href='?screen=main' target='_blank'>จอใหญ่ (3840×1920)</a> · " +
+      [1, 2, 3, 4, 5].map(function (i) { return "<a href='?screen=side" + i + "' target='_blank'>จอเล็ก " + i + "</a>"; }).join(" · ") +
+      " &nbsp;|&nbsp; ในหน้าจอ: กด <b>F</b> = เต็มจอ, <b>←/→</b> = เลื่อนรูปเอง</p>";
+
+    function frame(parent, src, w, h, label) {
+      var wrap = el("div", "", parent);
+      el("div", "lbl", wrap).textContent = label;
+      var f = el("div", "frame", wrap);
+      var ifr = el("iframe", "", f);
+      ifr.src = base + "?screen=" + src;
+      ifr.width = w; ifr.height = h;
+      return { f: f, ifr: ifr, w: w, h: h };
+    }
+    var main = frame(pv, "main", 3840, 1920, "จอใหญ่ 3840 × 1920");
+    var row = el("div", "row", pv);
+    var sides = [1, 2, 3, 4, 5].map(function (i) { return frame(row, "side" + i, 1080, 1920, "จอเล็ก " + i + " · 1080 × 1920"); });
+
+    function layout() {
+      var avail = pv.clientWidth - 80;
+      var sc = function (o, w) { var s = w / o.w; css(o.f, { width: w, height: o.h * s }); o.ifr.style.transform = "scale(" + s + ")"; };
+      sc(main, avail);
+      var sw = (avail - 20 * 4) / 5;
+      sides.forEach(function (o) { sc(o, sw); });
+    }
+    addEventListener("resize", layout);
+    layout();
+  }
+
+  /* ================= keyboard ================= */
+  addEventListener("keydown", function (e) {
+    if (e.key === "f" || e.key === "F") {
+      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
+    } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && lastRaw) {
+      manual += e.key === "ArrowRight" ? 1 : -1;
+      render(lastRaw);
+    }
+  });
+
+  /* ================= start ================= */
+  if (location.protocol === "file:") {
+    document.body.innerHTML = "<div class='msg'>กรุณาเปิดผ่านโปรแกรม<br>ดับเบิลคลิกไฟล์ <b>start.command</b> ในโฟลเดอร์ banner</div>";
+    return;
+  }
+  if (screen === "preview") { buildPreview(); return; }
+
+  function load() {
+    fetch("/api/settings", { cache: "no-store" }).then(function (r) { return r.json(); }).then(render);
+  }
+  if (draft) {
+    // admin preview: settings arrive from the admin page, never from the server
+    addEventListener("message", function (e) {
+      if (e.source === parent && e.data && e.data.type === "settings") render(e.data.settings);
+    });
+    parent.postMessage({ type: "ready" }, "*");
+  } else {
+    // Short polls, not a held-open connection: Chrome allows only 6 connections
+    // per server, and six screens holding one each would lock out the admin.
+    // Only a top-level screen reports itself; preview iframes stay anonymous.
+    var id = window.top === window ? (screen === "main" ? "main" : "side" + sideN) : "";
+    var seen = null, token = null;
+    (function poll() {
+      fetch("/api/version?screen=" + id, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+        if (token === null) token = j.reload; else if (j.reload !== token) return location.reload();
+        if (j.version !== seen) { seen = j.version; load(); }
+      }).catch(function () {}).then(function () { setTimeout(poll, 1000); });
+    })();
+  }
+})();
+</script>
+</body>
+</html>

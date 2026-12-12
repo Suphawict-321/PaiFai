@@ -1,0 +1,20 @@
+# event data: stays on this machine, never in git
+banner/settings.json
+banner/pin.json
+banner/imports.json
+banner/history/
+banner/backups/
+banner/photos/*
+banner/members/*
+!banner/photos/.gitkeep
+!banner/members/.gitkeep
+
+__pycache__/
+.DS_Store
+.claude/
+
+# e2e
+e2e/node_modules/
+e2e/.sandbox/
+e2e/test-results/
+e2e/report/
