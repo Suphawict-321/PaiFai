@@ -32,7 +32,6 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
   .star { border-radius: 50%; background: #fff; box-shadow: 0 0 8px #fff; animation: tw 4s ease-in-out infinite; }
-  .spark { line-height: 1; animation: tw 5s ease-in-out infinite; }
   @keyframes tw { 0%,100% { opacity: .12; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.25); } }
 
   /* ---------- sparkle layers (display.sparkle 0-3) ---------- */
@@ -45,8 +44,19 @@
   .bokeh { border-radius: 50%; will-change: transform, opacity; animation: rise 20s linear infinite; }
   @keyframes rise { 0% { transform: translate(0,0) scale(.5); opacity: 0; } 12% { opacity: .75; } 80% { opacity: .5; }
                     100% { transform: translate(var(--dx), var(--dy)) scale(1.1); opacity: 0; } }
-  /* glints: 4-point stars that flash and turn */
-  .glint { line-height: 1; will-change: transform, opacity; animation: glint 5s ease-in-out infinite; }
+  /* sparkles: an admin-chosen svg shape; .sp-<style> is how it moves (settings.js SPARK_STYLES) */
+  .spk { overflow: visible; will-change: transform, opacity; }
+  .sp-twinkle { animation: tw 5s ease-in-out infinite; }
+  .sp-flash { animation: glint 5s ease-in-out infinite; }
+  .sp-pulse { animation: pulse 3s ease-in-out infinite; }
+  @keyframes pulse { 0%, 60%, 100% { transform: scale(.8); opacity: .55; } 12% { transform: scale(1.25); opacity: 1; }
+                     24% { transform: scale(.95); } 36% { transform: scale(1.15); opacity: 1; } }
+  .sp-spin { animation: twirl 10s linear infinite; }
+  @keyframes twirl { 0% { transform: rotate(0deg) scale(.8); opacity: .5; } 50% { transform: rotate(180deg) scale(1.15); opacity: 1; }
+                     100% { transform: rotate(360deg) scale(.8); opacity: .5; } }
+  .sp-float, .sp-fall { animation: travel 18s linear infinite; }
+  @keyframes travel { 0% { transform: translate(0, 0) rotate(0deg); opacity: 0; } 10% { opacity: 1; } 85% { opacity: .8; }
+                      100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; } }
   @keyframes glint { 0%, 62%, 100% { transform: scale(0) rotate(0deg); opacity: 0; }
                      74% { transform: scale(1.15) rotate(45deg); opacity: 1; } 86% { transform: scale(.35) rotate(90deg); opacity: .5; } }
   /* shooting stars: a holder sets the angle, the streak flies along it */
@@ -168,6 +178,20 @@
   var sideN = 1;
   var m = screen.match(/^side(\d)?$/);
   if (m) { sideN = Math.min(5, Math.max(1, +(m[1] || qs.get("n") || 1))); screen = "side"; }
+
+  /* Picture quality belongs to the machine, not the event: a weak laptop can't run the
+     4K stage's ~200 twinkling stars. ?q=lite|mid|max or the Q key sets it, kept per browser.
+     Embedded previews (several stages in one page) start light. */
+  var QUALITY = { lite: { name: "เบา", stars: .15, fx: .4 }, mid: { name: "กลาง", stars: .5, fx: .7 }, max: { name: "สูงสุด", stars: 1, fx: 1 } };
+  var QKEY = "paifai.quality", embedded = window.top !== window;
+  var quality = (function () {
+    var q = (qs.get("q") || "").toLowerCase();
+    if (QUALITY[q]) { if (!embedded) store(q); return q; }
+    if (embedded) return "lite";
+    try { q = localStorage.getItem(QKEY); } catch (e) {}
+    return QUALITY[q] ? q : "max";
+  })();
+  function store(q) { try { localStorage.setItem(QKEY, q); } catch (e) {} }
 
   var stage = document.getElementById("stage");
   var S, R, timers = [], fits = [], manual = 0, lastRaw = null, frozen = false;
@@ -323,8 +347,9 @@
         }), 12 + (bi % 3) * 3, bi * 5.3);
       }
     }
+    var Q = QUALITY[quality];
     if (L) {
-      var Mpx = W * H / 1e6;
+      var Mpx = W * H / 1e6 * Q.fx;
       var nBokeh = Math.round(Mpx * [0, 1.5, 3, 5][L]);
       for (var k = 0; k < nBokeh; k++) {
         var bs = rnd(80, 260), bc = T.sparks[k % T.sparks.length];
@@ -335,12 +360,7 @@
         animate(bk, rnd(16, 28), rnd(0, 28));
       }
       var nGlint = Math.round(Mpx * [0, 1, 2, 3.5][L]);
-      for (var g = 0; g < nGlint; g++) {
-        var gc = T.sparks[g % T.sparks.length], gl = el("div", "glint", bg);
-        gl.textContent = "✦";
-        animate(css(gl, { left: rnd(0, W), top: rnd(0, H), fontSize: rnd(60, 160), color: gc,
-          textShadow: "0 0 18px " + gc + ", 0 0 40px " + gc }), rnd(3.5, 7), rnd(0, 7));
-      }
+      for (var g = 0; g < nGlint; g++) sparkle(bg, g, true, rnd(45, 120), T.sparks[g % T.sparks.length], W, H);
       var sh = el("div", "sheen", bg);
       css(sh, { left: 0, width: W * .35 });
       sh.style.setProperty("--from", -W * .5 + "px");
@@ -359,20 +379,45 @@
     }
 
     if (L) {
-      var nStars = Math.round(W * H / 40000 * [0, .7, 1, 1.5][L]);
+      var nStars = Math.round(W * H / 40000 * [0, .7, 1, 1.5][L] * Q.stars);
       for (var i = 0; i < nStars; i++) {
         var sz = rnd(2, 6);
         animate(css(el("div", "star", bg), { width: sz, height: sz, left: rnd(0, W), top: rnd(0, H) }), rnd(2.5, 6), rnd(0, 6));
       }
-      var nSp = Math.round(W * H / 400000 * [0, .7, 1, 1.5][L]);
-      for (var j = 0; j < nSp; j++) {
-        var sp = el("div", "spark", bg), col = T.sparks[j % T.sparks.length];
-        sp.textContent = "✦";
-        animate(css(sp, { left: rnd(0, W), top: rnd(0, H), fontSize: rnd(30, 110), color: col, textShadow: "0 0 20px " + col }), rnd(3, 7), rnd(0, 7));
-      }
+      var nSp = Math.round(W * H / 400000 * [0, .7, 1, 1.5][L] * Q.stars);
+      for (var j = 0; j < nSp; j++) sparkle(bg, nGlint + j, false, rnd(22, 80), T.sparks[j % T.sparks.length], W, H);
     }
     el("div", "vignette", bg);
     css(el("div", "dim", stage), { opacity: Math.min(.9, Math.max(0, 1 - (+S.display.brightness || 1))) });
+  }
+
+  /* One sparkle: the i-th of the chosen shapes, moving in the chosen style. "classic" is
+     the original look (big ones flash and turn, small ones twinkle); "mix" deals every move. */
+  var MOVES = ["twinkle", "flash", "pulse", "spin", "float", "fall"];
+  var MOVE_SECONDS = { twinkle: [3, 7], flash: [3.5, 7], pulse: [2.2, 4], spin: [8, 14], float: [14, 24], fall: [12, 20] };
+  function sparkle(bg, i, big, size, color, W, H) {
+    var own = Object.prototype.hasOwnProperty;
+    var shapes = (S.display.sparkShapes || []).filter(function (k) { return own.call(BS.SPARK_SHAPES, k); });
+    if (!shapes.length) shapes = ["star4"];
+    var style = own.call(BS.SPARK_STYLES, S.display.sparkStyle) ? S.display.sparkStyle : "classic";
+    // mix: the shape's k-th appearance takes the next move, so every shape cycles through all six
+    var s = i % shapes.length, k = Math.floor(i / shapes.length);
+    var move = style === "classic" ? (big ? "flash" : "twinkle") : style === "mix" ? MOVES[(s + k) % MOVES.length] : style;
+    var e = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    e.setAttribute("viewBox", "0 0 100 100");
+    e.setAttribute("class", "spk sp-" + move);
+    e.innerHTML = BS.SPARK_SHAPES[shapes[s]].svg;
+    bg.appendChild(e);
+    var top = move === "float" ? rnd(H * .3, H + size) : move === "fall" ? rnd(-size, H * .6) : rnd(0, H);
+    css(e, { width: size, height: size, left: rnd(0, W), top: top, color: color, fill: "currentColor",
+      filter: "drop-shadow(0 0 " + Math.round(size / (big ? 5 : 4)) + "px " + color + ")" });
+    if (move === "float" || move === "fall") {
+      e.style.setProperty("--dx", rnd(-180, 180) + "px");
+      e.style.setProperty("--dy", (move === "fall" ? 1 : -1) * rnd(H * .4, H * .8) + "px");
+      e.style.setProperty("--rot", rnd(-240, 240) + "deg");
+    }
+    var sec = MOVE_SECONDS[move];
+    animate(e, rnd(sec[0], sec[1]), rnd(0, sec[1]));
   }
 
   /* 0 off · 1 a little · 2 medium · 3 a lot; old settings with stars off count as 0 */
@@ -480,7 +525,7 @@
   /* a region laid out in the editor (OUR TEAM or the right side): one layer per
      page, pages crossfade; slideshow slots rotate through the photos */
   function buildRegion(key, T, src) {
-    var R = TeamKit.REGIONS[key], data = S[key];
+    var R = TeamKit.regionBox(key, S), data = S[key];
     var box = css(el("div", "abs", stage), { left: R.LEFT, top: R.TOP, width: R.CW, height: R.CH, zIndex: 2 });
     var ctx = { members: TeamKit.members(S.members.list), theme: T, settings: S, slots: [] };
     var pages = data.pages.map(function (p) {
@@ -521,6 +566,14 @@
     var COLS = 5, CARD_W = 300, GAP = 38, PAD = 64;
     var frameW = COLS * CARD_W + (COLS - 1) * GAP + PAD * 2 + 18;
     var panels = [];
+    /* The left/right split (S.split) moves the divider: the left panel scales so its right edge
+       keeps the classic 8px past the divider (and never outgrows the height); the right side is
+       drawn at its classic 1960 width, shrunk to fit or centred in a wider one. */
+    var LW = TeamKit.splitOf(S), RW = W - LW, HERO_W = 1960;
+    function fitLeft(p) {
+      var k = Math.min((LW + 8 - 90) / frameW, (H - 80) / p.offsetHeight);
+      if (k !== 1) css(p, { transform: "translateY(-50%) scale(" + k + ")", transformOrigin: "0 50%" });
+    }
     var left = BS.LEFT_MODES[S.live.left] ? S.live.left : "team";   // set only from the live panel
 
     if (left !== "agenda" && TeamKit.isCustom(S.team)) panels.push(buildRegion("team", T, src));
@@ -534,6 +587,7 @@
       var members = src.members, cards = [];
       for (var i = 0; i < Math.min(10, members.length); i++) cards.push(memberCard(grid, CARD_W, 44));
       runMembers(cards, members, function (list, page, k) { return list[page * 10 + k]; }, 120);
+      fitLeft(team);
       panels.push(team);
     }
     if (left !== "team") {
@@ -543,6 +597,7 @@
       }, frameStyle(T)));
       frameLabel(ag, T, S.agenda.title);
       buildAgenda(ag, T, 7);
+      fitLeft(ag);
       panels.push(ag);
     }
     panels.forEach(function (p) { p.classList.add("lp"); });
@@ -556,26 +611,29 @@
 
     if (TeamKit.isCustom(S.hero)) { buildRegion("hero", T, src); return; }
 
-    var frameRight = 90 + frameW, rightX = 2520;
-    var verBox = css(el("div", "abs float", stage), { left: frameRight, width: rightX - frameRight, top: H / 2 - 290, display: "flex", justifyContent: "center", zIndex: 2 });
+    var hk = Math.min(1, RW / HERO_W);
+    var hero = css(el("div", "abs", stage), { left: LW + Math.max(0, (RW - HERO_W) / 2), top: 0, width: HERO_W, height: H,
+      transform: hk < 1 ? "scale(" + hk + ")" : "", transformOrigin: "0 50%" });
+    var frameRight = 8, rightX = 640;   // inside the hero box, whose left edge is the divider
+    var verBox = css(el("div", "abs float", hero), { left: frameRight, width: rightX - frameRight, top: H / 2 - 290, display: "flex", justifyContent: "center", zIndex: 2 });
     animate(verBox, 7);
     if (S.text.version) text(verBox, "version", S.text.version, 430, rightX - frameRight - 20);
 
-    var title = buildTitle(stage, [110, 230, 150], 1260);
+    var title = buildTitle(hero, [110, 230, 150], 1260);
     css(title, { position: "absolute", left: rightX, width: 1300, top: H / 2, transform: "translateY(-48%)" });
 
     var slots = [
-      { x: 2530, y: 120, w: 320, r: -8 },
-      { x: 2960, y: 60,  w: 270, r: 5 },
-      { x: 3410, y: 100, w: 340, r: 8 },
-      { x: 2520, y: 1330, w: 350, r: -6 },
-      { x: 2990, y: 1460, w: 290, r: 4 },
-      { x: 3400, y: 1320, w: 370, r: -7 },
+      { x: 650, y: 120, w: 320, r: -8 },
+      { x: 1080, y: 60,  w: 270, r: 5 },
+      { x: 1530, y: 100, w: 340, r: 8 },
+      { x: 640, y: 1330, w: 350, r: -6 },
+      { x: 1110, y: 1460, w: 290, r: 4 },
+      { x: 1520, y: 1320, w: 370, r: -7 },
       { x: frameRight + 110, y: 110, w: 270, r: -5 },
       { x: frameRight + 150, y: 1450, w: 290, r: 6 }
     ];
     var photos = src.photos;
-    var phs = slots.map(function (s, k) { s.i = k; return polaroid(stage, s); });
+    var phs = slots.map(function (s, k) { s.i = k; return polaroid(hero, s); });
     everyClock(slideMs(), function (t, first) {
       phs.forEach(function (ph, k) {
         later(function () {
@@ -753,7 +811,8 @@
       "<p><a href='admin.html'>ไปหน้าหลังบ้าน</a> &nbsp;|&nbsp; เปิดแต่ละจอแบบเต็มจอ: " +
       "<a href='?screen=main' target='_blank'>จอใหญ่ (3840×1920)</a> · " +
       [1, 2, 3, 4, 5].map(function (i) { return "<a href='?screen=side" + i + "' target='_blank'>จอเล็ก " + i + "</a>"; }).join(" · ") +
-      " &nbsp;|&nbsp; ในหน้าจอ: กด <b>F</b> = เต็มจอ, <b>←/→</b> = เลื่อนรูปเอง</p>";
+      " &nbsp;|&nbsp; ในหน้าจอ: กด <b>F</b> = เต็มจอ, <b>←/→</b> = เลื่อนรูปเอง, <b>Q</b> = โหมดภาพ (เบา / กลาง / สูงสุด) ใช้เบาถ้าเครื่องกระตุก" +
+      "<br>พรีวิวในหน้านี้ใช้โหมดเบาเสมอ ดาวจะน้อยกว่าจอจริง</p>";
 
     function frame(parent, src, w, h, label) {
       var wrap = el("div", "", parent);
@@ -783,6 +842,15 @@
   addEventListener("keydown", function (e) {
     if (e.key === "f" || e.key === "F") {
       if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
+    } else if ((e.key === "q" || e.key === "Q") && lastRaw) {
+      var order = Object.keys(QUALITY);
+      quality = order[(order.indexOf(quality) + 1) % order.length];
+      if (!embedded) store(quality);
+      render(lastRaw);
+      var t = css(el("div", "", document.body), { position: "fixed", left: "50%", bottom: 40, transform: "translateX(-50%)", zIndex: 99,
+        padding: "12px 26px", borderRadius: 30, background: "rgba(0,0,0,.75)", color: "#fff", font: "22px Mitr, sans-serif" });
+      t.textContent = "โหมดภาพ: " + QUALITY[quality].name;
+      setTimeout(function () { t.remove(); }, 1800);
     } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && lastRaw) {
       manual += e.key === "ArrowRight" ? 1 : -1;
       render(lastRaw);

@@ -101,8 +101,17 @@
   }
 
   /* ================= drawing ================= */
+  /* the team/hero canvas follows the main screen's split; returns true when it changed */
+  function size() {
+    var b = TK.regionBox(R.key, D());
+    if (b.CW === CW) return false;
+    CW = b.CW;
+    canvas.style.width = CW + "px";
+    return true;
+  }
   function layout() {
     if (!active) return;
+    size();
     var w = wrap.clientWidth, h = innerHeight - wrap.getBoundingClientRect().top - 80;
     s = Math.max(.15, Math.min(w / CW, h / CH));
     stageBox.style.width = CW * s + "px"; stageBox.style.height = CH * s + "px";
@@ -113,6 +122,7 @@
   }
   function draw() {
     if (!active) return;
+    if (size()) layout();
     var T = theme();
     stageBox.style.background =
       "radial-gradient(circle at 15% 20%," + T.blobs[0] + ",transparent 55%)," +
@@ -336,7 +346,8 @@
         !confirm("ใช้เทมเพลต \"" + R.templates[name].label + "\" แทนที่ที่จัดไว้? (กดย้อนกลับได้)")) return;
     edit(function () {
       t.mode = "custom";
-      t.pages = R.build(name, D());
+      size();
+      t.pages = TK.refit(R.build(name, D()), R.CW, CW, CH);   // templates are drawn at the classic width
       page = 0; sel = [];
     });
   }

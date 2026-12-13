@@ -36,9 +36,10 @@
 
   .wrap { flex: 1; display: flex; min-height: 0; }
   aside { width: 470px; flex: none; display: flex; border-right: 1px solid var(--line); min-height: 0; }
-  nav { width: 96px; flex: none; border-right: 1px solid var(--line); padding: 10px 8px; display: flex; flex-direction: column; gap: 4px; }
-  nav button { background: none; border: 0; border-radius: 10px; padding: 10px 4px; color: var(--muted); font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-  nav button span { font-size: 20px; }
+  /* eleven tabs fit the height: each is up to 64px and shrinks to 46px on short windows */
+  nav { width: 96px; flex: none; border-right: 1px solid var(--line); padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
+  nav button { flex: 0 1 64px; min-height: 46px; background: none; border: 0; border-radius: 10px; padding: 4px; color: var(--muted); font-size: 13px; line-height: 1.25; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+  nav button span { font-size: 19px; line-height: 1.1; }
   nav button.on { background: var(--panel); color: var(--text); }
   .panel { flex: 1; overflow-y: auto; padding: 18px 18px 40px; }
   .panel h2 { font-size: 17px; margin: 0 0 4px; }
@@ -63,6 +64,7 @@
   .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .chip { background: #0d0b12; border: 2px solid transparent; border-radius: 10px; padding: 8px 4px 4px; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
   .chip.on { border-color: var(--accent); }
+  .chip svg { width: 34px; height: 34px; fill: var(--accent); color: var(--accent); margin: 2px 0 4px; }
   .chip em { font-style: normal; font-size: 11px; color: var(--muted); margin-top: 2px; }
 
   .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
@@ -389,6 +391,20 @@
     changed(); renderPanel();
     return api("PATCH", "/api/settings", { looks: list }).catch(function (e) { toast("บันทึกไม่สำเร็จ: " + e.message, true); });
   }
+  function sparkShapes() {
+    var on = draft.display.sparkShapes;
+    return el("div", { className: "chips" }, Object.keys(BS.SPARK_SHAPES).map(function (k) {
+      var picked = on.indexOf(k) >= 0;
+      return el("button", { className: "chip" + (picked ? " on" : ""), "data-shape": k, on: { click: function () {
+        var next = picked ? on.filter(function (x) { return x !== k; }) : on.concat([k]);
+        if (!next.length) return toast("ต้องเหลืออย่างน้อย 1 ลาย", true);
+        set("display.sparkShapes", next, true);
+      } } }, [
+        el("span", { innerHTML: "<svg viewBox='0 0 100 100'>" + BS.SPARK_SHAPES[k].svg + "</svg>" }),
+        el("em", {}, [BS.SPARK_SHAPES[k].label])
+      ]);
+    }));
+  }
   function looksCard() {
     var name = el("input", { type: "text", placeholder: "ตั้งชื่อลุค เช่น ปาร์ตี้ทอง" });
     var rows = draft.looks.map(function (L, i) {
@@ -399,6 +415,8 @@
         el("button", { className: "btn small", on: { click: function () {
           draft.theme = L.theme; draft.type = clone(L.type);
           draft.display.motion = L.motion; draft.display.sparkle = L.sparkle != null ? L.sparkle : (L.stars === false ? 0 : 2);
+          draft.display.sparkShapes = L.sparkShapes || BS.DEFAULTS.display.sparkShapes.slice();
+          draft.display.sparkStyle = L.sparkStyle || BS.DEFAULTS.display.sparkStyle;
           changed(); renderPanel(); toast("ใช้ลุค \"" + L.name + "\" แล้ว (กดเผยแพร่เพื่อขึ้นจอ)");
         } } }, ["ใช้"]),
         el("button", { className: "icon", title: "ลบ", on: { click: function () {
@@ -407,11 +425,12 @@
       ]);
     });
     return el("div", { className: "card", style: "margin-top:18px" }, [
-      el("h3", {}, ["ลุคของฉัน", el("small", {}, ["ธีม + ฟอนต์ + สไตล์ตัวอักษร"])]),
+      el("h3", {}, ["ลุคของฉัน", el("small", {}, ["ธีม + ฟอนต์ + สไตล์ตัวอักษร + ประกาย"])]),
       el("div", { className: "inrow", style: "margin-bottom:10px" }, [name, el("button", { className: "btn small", on: { click: function () {
         var n = name.value.trim();
         if (!n) return toast("ตั้งชื่อลุคก่อน", true);
-        saveLooks(draft.looks.concat([{ name: n, theme: draft.theme, type: clone(draft.type), motion: draft.display.motion, sparkle: draft.display.sparkle }]))
+        saveLooks(draft.looks.concat([{ name: n, theme: draft.theme, type: clone(draft.type), motion: draft.display.motion, sparkle: draft.display.sparkle,
+          sparkShapes: draft.display.sparkShapes.slice(), sparkStyle: draft.display.sparkStyle }]))
           .then(function () { toast("บันทึกลุค \"" + n + "\" แล้ว"); });
       } } }, ["บันทึกลุคตอนนี้"])])
     ].concat(rows.length ? rows : [el("p", { className: "hint" }, ["ยังไม่มี ปรับธีมและตัวอักษรให้ถูกใจ แล้วกดบันทึกไว้ใช้ซ้ำ"])]));
@@ -491,6 +510,38 @@
     var c = el("input", { type: "checkbox", checked: !!get(path), on: { change: function () { set(path, this.checked); } } });
     return el("label", { className: "toggle" }, [c, label]);
   }
+  /* The big screen's left/right split, shown under the heading of both halves. Moving it
+     resizes the free layouts of both sides with the divider (TeamKit.refit). */
+  var splitBase = null;
+  function withSplit(out) {
+    var W = TeamKit.MAIN_W, H = 1920, classic = TeamKit.CW;
+    var pct = function (v) { var l = Math.round(v / W * 100); return l + " : " + (100 - l); };
+    var cur = TeamKit.splitOf(draft), shown = el("b", {}, [pct(cur)]);
+    function move(to) {
+      var from = TeamKit.splitOf(draft);
+      if (to === from) return;
+      // always resize from the layouts as they were before the divider first moved, so dragging
+      // back gives them back exactly; any other edit in between starts a new base
+      var now = JSON.stringify([draft.team.pages, draft.hero.pages]);
+      if (!splitBase || splitBase.last !== now) splitBase = { split: from, team: draft.team.pages, hero: draft.hero.pages };
+      draft.team.pages = TeamKit.refit(clone(splitBase.team), splitBase.split, to, H);
+      draft.hero.pages = TeamKit.refit(clone(splitBase.hero), W - splitBase.split, W - to, H);
+      splitBase.last = JSON.stringify([draft.team.pages, draft.hero.pages]);
+      draft.split = to;
+      shown.textContent = pct(to);
+      inp.value = to;
+      changed();
+      EDITORS[0].reset(); EDITORS[1].reset();
+    }
+    var inp = el("input", { type: "range", min: TeamKit.SPLIT_MIN, max: TeamKit.SPLIT_MAX, step: 8, value: cur,
+      on: { input: function () { move(+this.value); } } });
+    var reset = el("button", { className: "btn small", on: { click: function () { move(classic); } } }, ["กลับค่าเดิม"]);
+    var f = field("สัดส่วนจอใหญ่ ซ้าย : ขวา", el("div", { className: "rangeRow" }, [inp, shown, reset]),
+      "ลากเพื่อขยับเส้นแบ่ง ทั้งสองฝั่งปรับขนาดตามให้เอง (ค่าเดิม 49 : 51)");
+    f.id = "split";
+    out.splice(2, 0, f);
+    return out;
+  }
   function heading(title, lead) { return [el("h2", {}, [title]), lead ? el("p", { className: "lead" }, [lead]) : null]; }
 
   /* ================= panels ================= */
@@ -509,8 +560,8 @@
   ];
 
   var PANELS = {
-    team: function () { return EDITORS[0].panel(); },
-    hero: function () { return EDITORS[1].panel(); },
+    team: function () { return withSplit(EDITORS[0].panel()); },
+    hero: function () { return withSplit(EDITORS[1].panel()); },
 
     system: function () {
       if (!history) loadHistory();
@@ -758,6 +809,10 @@
           return el("button", { className: draft.display.sparkle === v ? "on" : "", on: { click: function () { set("display.sparkle", v, true); } } }, [label]);
         }))),
         el("p", { className: "hint" }, ["กลาง/มาก: มีไฟเวทีส่าย ดาวตก ประกายแวบ และแสงลอยขึ้น"]),
+        field("ลายประกาย (เลือกได้หลายลาย จะสลับกันไป)", sparkShapes()),
+        field("แบบการประกาย", el("div", { className: "seg" }, Object.keys(BS.SPARK_STYLES).map(function (k) {
+          return el("button", { className: draft.display.sparkStyle === k ? "on" : "", on: { click: function () { set("display.sparkStyle", k, true); } } }, [BS.SPARK_STYLES[k].label]);
+        }))),
         el("p", { className: "hint" }, ["ความสว่างปรับได้ที่แถบด้านบน มีผลกับจอจริงทันที"]),
         looksCard()
       ]);
@@ -1014,7 +1069,8 @@
     p.innerHTML = "";
     PANELS[tab]().forEach(function (n) { if (n) p.appendChild(n); });
     p.scrollTop = reset ? 0 : top;
-    EDITORS[0].show(tab === "team"); EDITORS[1].show(tab === "hero");
+    // like the small screens: the editor only in "จัดเอง", otherwise the preview shows what the screen does
+    EDITORS[0].show(tab === "team" && draft.team.mode === "custom"); EDITORS[1].show(tab === "hero" && draft.hero.mode === "custom");
     var sk = sideKey();
     Object.keys(SIDE_ED).forEach(function (k) { SIDE_ED[k].show(tab === "screens" && k === sk && draft[k].mode === "custom"); });
   }

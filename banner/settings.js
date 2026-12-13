@@ -22,7 +22,8 @@
       sub:     { font: "Pacifico", scale: 1, style: "neonPink" }
     },
     theme: "night",
-    display: { brightness: 0.85, motion: 1, sparkle: 2 },
+    split: 1880,                                // width of the main screen's left side, of 3840 (TeamKit.splitOf)
+    display: { brightness: 0.85, motion: 1, sparkle: 2, sparkShapes: ["star4"], sparkStyle: "classic" },
     timing: { slideSeconds: 6, memberPageSeconds: 12, sideStaggerMs: 350, shuffle: true },
     members: { showNames: false, shuffle: true, list: [] },   // list: [{ file, name }]; shuffle: cards swap places at random
     /* OUR TEAM area: "grid" = automatic, "custom" = laid out in the editor (see team.js) */
@@ -50,7 +51,7 @@
         { time: "22:30", title: "ปิดงาน", note: "" }
       ]
     },
-    /* saved looks: [{ name, theme, type, motion, sparkle }]; saved at once, like live */
+    /* saved looks: [{ name, theme, type, motion, sparkle, sparkShapes, sparkStyle }]; saved at once, like live */
     looks: [],
     /* live: changes reach the screens at once, with no draft/publish step */
     /* left: what the big screen's left half shows (LEFT_MODES key), set only from the live panel */
@@ -74,6 +75,31 @@
     members: { label: "สมาชิก (จอละ 2 คน)" },
     agenda:  { label: "กำหนดการ" },
     text:    { label: "ข้อความ" }
+  };
+  /* What the background sparkles look like (svg drawn in a 100×100 box, coloured by
+     currentColor) and how they move (the .sp-<key> classes in index.html). */
+  var petals = [[50, 24], [74.7, 42], [65.3, 71], [34.7, 71], [25.3, 42]];
+  var SPARK_SHAPES = {
+    star4:    { label: "ประกาย", svg: "<path d='M50 0C54 34 66 46 100 50C66 54 54 66 50 100C46 66 34 54 0 50C34 46 46 34 50 0Z'/>" },
+    star5:    { label: "ดาว", svg: "<path d='M50 4L61.8 37.6 97.6 38.2 69 59.8 79.4 94 50 73.6 20.6 94 31 59.8 2.4 38.2 38.2 37.6Z'/>" },
+    heart:    { label: "หัวใจ", svg: "<path d='M50 90C20 68 4 50 4 30 4 14 16 4 30 4 40 4 47 10 50 18 53 10 60 4 70 4 84 4 96 14 96 30 96 50 80 68 50 90Z'/>" },
+    flower:   { label: "ดอกไม้", svg: petals.map(function (p) { return "<circle cx='" + p[0] + "' cy='" + p[1] + "' r='20'/>"; }).join("") +
+                "<circle cx='50' cy='50' r='12' fill='#fff' opacity='.75'/>" },
+    snow:     { label: "เกล็ดหิมะ", svg: "<g stroke='currentColor' stroke-width='7' stroke-linecap='round' fill='none'>" +
+                [0, 60, 120].map(function (a) { return "<path transform='rotate(" + a + " 50 50)' d='M50 6V94M38 16L50 28 62 16M38 84L50 72 62 84'/>"; }).join("") + "</g>" },
+    gem:      { label: "เพชร", svg: "<path d='M50 2L90 50 50 98 10 50Z'/><path d='M50 2L50 98M10 50H90' stroke='#fff' stroke-opacity='.45' stroke-width='3'/>" },
+    note:     { label: "โน้ตเพลง", svg: "<ellipse cx='40' cy='76' rx='20' ry='14' transform='rotate(-20 40 76)'/><rect x='52' y='8' width='9' height='68'/>" +
+                "<path d='M52 8C70 12 88 24 84 48 78 34 68 30 61 30Z'/>" },
+    moon:     { label: "พระจันทร์", svg: "<path d='M66 6A46 46 0 1 0 94 72 38 38 0 1 1 66 6Z'/>" },
+    confetti: { label: "กระดาษสี", svg: "<rect x='32' y='8' width='36' height='84' rx='6'/>" }
+  };
+  var SPARK_STYLES = {
+    classic: { label: "วิบวับ (เดิม)" },
+    pulse:   { label: "เต้นตุบๆ" },
+    spin:    { label: "หมุน" },
+    float:   { label: "ลอยขึ้น" },
+    fall:    { label: "โปรยลง" },
+    mix:     { label: "ผสมทุกแบบ" }
   };
   var SCREEN_IDS = ["main", "side1", "side2", "side3", "side4", "side5"];
 
@@ -316,7 +342,7 @@
 
   window.BannerSettings = {
     DEFAULTS: DEFAULTS, ROLES: ROLES, FONTS: FONTS, STYLES: STYLES, THEMES: THEMES,
-    LIVE_MODES: LIVE_MODES, LEFT_MODES: LEFT_MODES, SIDE_MODES: SIDE_MODES, SCREEN_IDS: SCREEN_IDS,
+    SPARK_SHAPES: SPARK_SHAPES, SPARK_STYLES: SPARK_STYLES, LIVE_MODES: LIVE_MODES, LEFT_MODES: LEFT_MODES, SIDE_MODES: SIDE_MODES, SCREEN_IDS: SCREEN_IDS,
     agendaState: agendaState,
     sideCfg: function (S, n) { return S.screens.same ? S.screens.all : S.screens["side" + n]; },
     merge: function (raw) { return merge(DEFAULTS, upgrade(raw || {})); },

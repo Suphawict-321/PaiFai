@@ -1,7 +1,11 @@
 const { test, expect, openAdmin, menu, card, panelBtn, settings, publish, shot, openScreen } = require("./helpers");
 
-/* the photos showing in the slideshow frames of a screen */
-const slotPhotos = (scr) => scr.locator(".tk-slot img.now").evaluateAll((im) => im.map((i) => i.getAttribute("src")));
+/* the photo showing in each slideshow frame of a screen. Not img.now: that only marks a
+   frame's first photo (no fade) and is gone after the first slide change. */
+const slotPhotos = (scr) => scr.locator(".tk-slot").evaluateAll((slots) => slots.map((s) => {
+  const on = [...s.querySelectorAll("img")].find((i) => i.style.opacity === "1");
+  return on ? on.getAttribute("src") : null;
+}).filter(Boolean));
 
 test.describe("จอเล็ก จัดเอง", () => {
   test("ลากวางแบบจอใหญ่: เทมเพลต เพิ่มชิ้นส่วน ขึ้นทุกจอเล็ก แล้วกลับแบบเดิม", async ({ page, context }, info) => {

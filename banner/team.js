@@ -430,6 +430,44 @@
   /* "side" is shared by all small screens; side1..side5 are used when they are set one by one */
   [1, 2, 3, 4, 5].forEach(function (n) { REGIONS["side" + n] = Object.assign({}, REGIONS.side, { key: "side" + n }); });
 
+  /* The main screen's split: S.split is the left side's width in screen pixels. The team and
+     hero regions take their size from it; the defaults above are the sizes templates are drawn at. */
+  var MAIN_W = 3840, SPLIT_MIN = 1344, SPLIT_MAX = 2496;   // 35% .. 65%
+  function splitOf(S) {
+    var v = Math.round(+(S && S.split));
+    return v ? Math.max(SPLIT_MIN, Math.min(SPLIT_MAX, v)) : CW;
+  }
+  function regionBox(key, S) {
+    var lw = splitOf(S), R = REGIONS[key];
+    if (key === "team") return { LEFT: 0, TOP: 0, CW: lw, CH: CH };
+    if (key === "hero") return { LEFT: lw, TOP: 0, CW: MAIN_W - lw, CH: HH };
+    return { LEFT: R.LEFT, TOP: R.TOP, CW: R.CW, CH: R.CH };
+  }
+  /* Resize a free layout from a region fromW wide to toW wide, in place: one uniform scale about
+     the left edge and the vertical middle, growing only while everything stays 60px inside the screen,
+     and centred in any width left over. */
+  function refit(pages, fromW, toW, H) {
+    if (fromW === toW) return pages;
+    var all = [];
+    pages.forEach(function (p) { all = all.concat(p.elements); });
+    var k = toW / fromW, m = H / 2;
+    if (k > 1 && all.length) {
+      var top = Math.min.apply(null, all.map(function (e) { return e.y; }));
+      var bot = Math.max.apply(null, all.map(function (e) { return e.y + e.h; }));
+      var lo = Math.min(top, 60), hi = Math.max(bot, H - 60);   // keep a margin, or whatever it already had
+      if (top < m) k = Math.min(k, (m - lo) / (m - top));
+      if (bot > m) k = Math.min(k, (hi - m) / (bot - m));
+      k = Math.max(1, k);
+    }
+    var dx = (toW - fromW * k) / 2;
+    function r2(v) { return Math.round(v * 100) / 100; }
+    all.forEach(function (e) {
+      e.x = r2(e.x * k + dx); e.y = r2(m + (e.y - m) * k); e.w = r2(e.w * k); e.h = r2(e.h * k);
+      if (e.radius) e.radius = r2(e.radius * k);
+    });
+    return pages;
+  }
+
   /* a region shows the free layout only when chosen and something is placed */
   function isCustom(data) {
     return data && data.mode === "custom" && data.pages.some(function (p) { return p.elements.length; });
@@ -439,6 +477,7 @@
     CW: CW, CH: CH, LEFT: LEFT, TOP: TOP, CSS: CSS,
     TYPES: TYPES, SHAPES: SHAPES, GLYPHS: GLYPHS, COLORS: COLORS, FILLS: FILLS, TEMPLATES: TEMPLATES,
     ROLES: ROLES, TAPES: TAPES, REGIONS: REGIONS, isCustom: isCustom,
+    SPLIT_MIN: SPLIT_MIN, SPLIT_MAX: SPLIT_MAX, MAIN_W: MAIN_W, splitOf: splitOf, regionBox: regionBox, refit: refit,
     members: members, render: render, place: place, fitAll: fitAll,
     make: make, uid: uid, paginate: paginate, memberPlaceholder: memberPlaceholder, photoPlaceholder: photoPlaceholder
   };
