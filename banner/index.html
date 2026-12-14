@@ -17,17 +17,18 @@
   /* ---------- background ---------- */
   .bg, .bg > * { position: absolute; pointer-events: none; }
   .bg { inset: 0; overflow: hidden; z-index: 0; }
-  .blob { border-radius: 50%; animation: drift 40s ease-in-out infinite alternate; will-change: transform, opacity; }
+  .blob { border-radius: 50%; animation: drift 40s ease-in-out infinite alternate; }
   @keyframes drift {
     0%   { transform: translate(0,0) scale(1); opacity: .85; }
     33%  { transform: translate(9%,-7%) scale(1.18); opacity: 1; }
     66%  { transform: translate(-4%,6%) scale(1.05); opacity: .7; }
     100% { transform: translate(-8%,4%) scale(.92); opacity: .95; }
   }
+  /* the ring's radius comes from --r (buildBg), so the box only has to cover the stage's corners */
   .swirl {
     border-radius: 50%; opacity: .55;
-    -webkit-mask: radial-gradient(circle, transparent 6%, #000 22%, #000 40%, transparent 70%);
-            mask: radial-gradient(circle, transparent 6%, #000 22%, #000 40%, transparent 70%);
+    -webkit-mask: radial-gradient(circle var(--r), transparent 6%, #000 22%, #000 40%, transparent 70%);
+            mask: radial-gradient(circle var(--r), transparent 6%, #000 22%, #000 40%, transparent 70%);
     animation: spin 160s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -36,16 +37,16 @@
 
   /* ---------- sparkle layers (display.sparkle 0-3) ---------- */
   /* stage lights: soft beams swinging from above */
-  .beam { top: -12%; height: 125%; transform-origin: 50% 0; will-change: transform, opacity;
+  .beam { top: -12%; height: 125%; transform-origin: 50% 0;
     -webkit-mask: linear-gradient(90deg, transparent, #000 50%, transparent); mask: linear-gradient(90deg, transparent, #000 50%, transparent);
     animation: sweep 14s ease-in-out infinite alternate; }
   @keyframes sweep { 0% { transform: rotate(-26deg); opacity: .35; } 50% { opacity: .9; } 100% { transform: rotate(26deg); opacity: .4; } }
   /* bokeh: soft lights drifting up */
-  .bokeh { border-radius: 50%; will-change: transform, opacity; animation: rise 20s linear infinite; }
+  .bokeh { border-radius: 50%; animation: rise 20s linear infinite; }
   @keyframes rise { 0% { transform: translate(0,0) scale(.5); opacity: 0; } 12% { opacity: .75; } 80% { opacity: .5; }
                     100% { transform: translate(var(--dx), var(--dy)) scale(1.1); opacity: 0; } }
   /* sparkles: an admin-chosen svg shape; .sp-<style> is how it moves (settings.js SPARK_STYLES) */
-  .spk { overflow: visible; will-change: transform, opacity; }
+  .spk { overflow: visible; }
   .sp-twinkle { animation: tw 5s ease-in-out infinite; }
   .sp-flash { animation: glint 5s ease-in-out infinite; }
   .sp-pulse { animation: pulse 3s ease-in-out infinite; }
@@ -63,10 +64,10 @@
   .shoot { height: 6px; transform-origin: 0 50%; }
   .shoot i { position: absolute; left: 0; top: 0; height: 100%; width: 700px; border-radius: 6px; opacity: 0;
     background: linear-gradient(90deg, transparent, rgba(255,255,255,.15) 40%, #fff); box-shadow: 0 0 18px rgba(255,255,255,.7);
-    animation: shoot 11s linear infinite; will-change: transform, opacity; }
+    animation: shoot 11s linear infinite; }
   @keyframes shoot { 0% { transform: translateX(0); opacity: 0; } 1% { opacity: 1; } 9% { transform: translateX(var(--len)); opacity: 0; } 100% { transform: translateX(var(--len)); opacity: 0; } }
   /* sheen: a band of light gliding across now and then */
-  .sheen { top: -20%; height: 140%; will-change: transform;
+  .sheen { top: -20%; height: 140%;
     background: linear-gradient(90deg, transparent, rgba(255,255,255,.1) 45%, rgba(255,255,255,.18) 50%, rgba(255,255,255,.1) 55%, transparent);
     animation: sheen 16s ease-in-out infinite; }
   @keyframes sheen { 0% { transform: translateX(var(--from)) skewX(-20deg); } 35%, 100% { transform: translateX(var(--to)) skewX(-20deg); } }
@@ -330,12 +331,16 @@
       }), 20 + i * 4, i * 9);
     });
     var L = sparkleLevel();
-    var sw = S0 * 1.5, c = T.swirl;
-    animate(css(el("div", "swirl", bg), {
+    // the ring is drawn as if on a 1.5 × S0 square (its mask's farthest corner), but only the
+    // part within the stage's diagonal ever shows, so the layer is cut to that: ~45% fewer pixels
+    var sw = Math.ceil(Math.hypot(W, H)) + 4, c = T.swirl;
+    var swirl = css(el("div", "swirl", bg), {
       width: sw, height: sw, left: W / 2 - sw / 2, top: H / 2 - sw / 2,
       background: "conic-gradient(from 0deg, transparent 0%, " + c[0] + " 10%, transparent 22%, " + c[1] + " 38%, transparent 50%, " +
         c[2] + " 64%, transparent 76%, " + c[3] + " 88%, transparent 100%)"
-    }), 90);
+    });
+    swirl.style.setProperty("--r", S0 * 1.5 * Math.SQRT1_2 + "px");
+    animate(swirl, 90);
 
     if (L >= 2) {   // stage lights from the top edge
       var nBeams = Math.max(2, Math.round(W / 800));
@@ -741,7 +746,10 @@
   /* ================= stage scaling ================= */
   var stageW = 0, stageH = 0;
   function setStage(W, H) { stageW = W; stageH = H; css(stage, { width: W, height: H }); fitWin(); }
-  function fitWin() { if (stageW) stage.style.transform = "scale(" + Math.min(innerWidth / stageW, innerHeight / stageH) + ")"; }
+  /* zoom, not transform: scale(). A scaled stage keeps every layer rasterised at the full
+     3840 × 1920, and on a Mac with little shared GPU memory the browser starts dropping
+     tiles (black boxes, blank photos). zoom lays the stage out at the window's real size. */
+  function fitWin() { if (stageW) stage.style.zoom = Math.min(innerWidth / stageW, innerHeight / stageH); }
   addEventListener("resize", fitWin);
 
   /* ================= render ================= */
