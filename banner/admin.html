@@ -933,11 +933,14 @@
       ]));
     });
   }
-  function importPanel() {
-    var url = el("input", { type: "url", value: impForm.url, placeholder: "วางลิงก์ เช่น https://drive.google.com/drive/folders/...", on: { input: function () { impForm.url = this.value; } } });
-    var kind = el("div", { className: "seg", style: "grid-template-columns:1fr 1fr" }, [["photos", "เป็นรูปสไลด์"], ["members", "เป็นรูปสมาชิก"]].map(function (k) {
+  function kindSeg() {
+    return el("div", { className: "seg", style: "grid-template-columns:1fr 1fr" }, [["photos", "เป็นรูปสไลด์"], ["members", "เป็นรูปสมาชิก"]].map(function (k) {
       return el("button", { className: impForm.kind === k[0] ? "on" : "", on: { click: function () { impForm.kind = k[0]; renderPanel(); } } }, [k[1]]);
     }));
+  }
+  function importPanel() {
+    var url = el("input", { type: "url", value: impForm.url, placeholder: "วางลิงก์ เช่น https://drive.google.com/drive/folders/...", on: { input: function () { impForm.url = this.value; } } });
+    var kind = kindSeg();
     var mins = el("input", { type: "number", min: 1, max: 120, value: impForm.minutes, style: "width:56px", on: { input: function () { impForm.minutes = +this.value || 2; } } });
     var go = el("button", { className: "btn primary", style: "width:100%", on: { click: function () {
       var u = impForm.url.trim();
@@ -949,7 +952,9 @@
     srcBox = el("div");
     loadImports();
     return heading("ดึงรูปจากลิงก์", "Google Drive หรือเว็บ · รูปที่ดึงได้จะเข้ารายการและขึ้นจอทันที ไม่ต้องกดเผยแพร่").concat([
+      driveCard(),
       el("div", { className: "card" }, [
+        el("h3", {}, ["จากลิงก์ที่แชร์ \"ทุกคนที่มีลิงก์\""]),
         field("ลิงก์", url), field("ใส่ไว้", kind),
         el("label", { className: "toggle" }, [el("input", { type: "checkbox", checked: impForm.auto, on: { change: function () { impForm.auto = this.checked; } } }),
           "ดึงรูปใหม่อัตโนมัติทุก ", mins, " นาที"]),
@@ -964,6 +969,176 @@
       ]),
       el("h3", { style: "margin:18px 0 8px" }, ["ลิงก์ที่ดึงอยู่"]),
       srcBox
+    ]);
+  }
+
+  /* ================= Google Drive picker =================
+     For folders shared only inside the company: the admin signs in with their own Google
+     account, picks pictures or folders, and this browser downloads them with that sign-in
+     and sends them through the normal upload. Scope drive.file: only what was picked. */
+  var FOLDER = "application/vnd.google-apps.folder";
+  var gd = { libs: null, token: null, until: 0, busy: false };
+  var SEEN_KEY = "paifai-drive-seen";   // Drive file ids already pulled here, so picking a folder again brings only new pictures
+  function driveSeen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch (e) { return {}; } }
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement("script");
+      s.src = src; s.async = true; s.onload = res;
+      s.onerror = function () { rej(new Error("โหลดสคริปต์ของ Google ไม่ได้ เช็คอินเทอร์เน็ต")); };
+      document.head.appendChild(s);
+    });
+  }
+  function driveLibs() {
+    if (!gd.libs) gd.libs = Promise.all([
+      loadScript("https://accounts.google.com/gsi/client"),
+      loadScript("https://apis.google.com/js/api.js").then(function () {
+        return new Promise(function (res, rej) { gapi.load("picker", { callback: res, onerror: function () { rej(new Error("โหลด Google Picker ไม่ได้")); } }); });
+      })
+    ]).catch(function (e) { gd.libs = null; throw e; });
+    return gd.libs;
+  }
+  function driveToken(cfg) {
+    if (gd.token && Date.now() < gd.until) return Promise.resolve(gd.token);
+    return new Promise(function (res, rej) {
+      google.accounts.oauth2.initTokenClient({
+        client_id: cfg.clientId,
+        scope: "https://www.googleapis.com/auth/drive.file",
+        callback: function (r) {
+          if (r.error) return rej(new Error("ล็อกอิน Google ไม่สำเร็จ: " + (r.error_description || r.error)));
+          gd.token = r.access_token; gd.until = Date.now() + (r.expires_in - 60) * 1000;
+          res(r.access_token);
+        },
+        error_callback: function (e) {
+          rej(new Error(e.type === "popup_closed" ? "ปิดหน้าต่างล็อกอินไปก่อน" : e.type === "popup_failed_to_open" ? "เบราว์เซอร์บล็อกหน้าต่างล็อกอิน อนุญาตป๊อปอัปแล้วกดใหม่" : "ล็อกอิน Google ไม่สำเร็จ (" + e.type + ")"));
+        }
+      }).requestAccessToken({ prompt: "" });
+    });
+  }
+  function drivePick(cfg, token) {
+    return new Promise(function (res) {
+      var P = google.picker, mimes = "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif," + FOLDER;
+      function view() { return new P.DocsView(P.ViewId.DOCS).setMimeTypes(mimes).setIncludeFolders(true).setSelectFolderEnabled(true).setMode(P.DocsViewMode.GRID); }
+      var b = new P.PickerBuilder()
+        .addView(view().setOwnedByMe(false).setLabel("แชร์กับฉัน"))
+        .addView(view().setOwnedByMe(true).setLabel("ไดรฟ์ของฉัน"))
+        .addView(view().setEnableDrives(true).setLabel("ไดรฟ์ที่แชร์"))
+        .enableFeature(P.Feature.MULTISELECT_ENABLED)
+        .enableFeature(P.Feature.SUPPORT_DRIVES)
+        .setOAuthToken(token)
+        .setAppId(cfg.clientId.split("-")[0])   // the project number, so picked files open to this app
+        .setLocale("th")
+        .setTitle("เลือกรูป หรือเลือกทั้งโฟลเดอร์")
+        .setCallback(function (d) {
+          if (d.action === P.Action.PICKED) res(d.docs || []);
+          else if (d.action === P.Action.CANCEL) res([]);
+        });
+      if (cfg.apiKey) b.setDeveloperKey(cfg.apiKey);
+      b.build().setVisible(true);
+    });
+  }
+  function driveGet(token, path) {
+    return fetch("https://www.googleapis.com/drive/v3/" + path, { headers: { Authorization: "Bearer " + token } }).then(function (r) {
+      if (r.ok) return r;
+      if (r.status === 401) { gd.token = null; }
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        throw new Error((j.error && j.error.message) || "HTTP " + r.status);
+      });
+    });
+  }
+  function driveImages(token, docs) {   // picked docs -> image files, opening picked folders (and their subfolders)
+    var out = [], seen = {}, opened = 0;
+    function add(f) { if (!seen[f.id] && /^image\//.test(f.mimeType)) { seen[f.id] = 1; out.push({ id: f.id, name: f.name, mimeType: f.mimeType }); } }
+    function folder(id, depth, page) {
+      if (opened >= 60 || out.length >= 500) return Promise.resolve();
+      if (!page) opened++;
+      var q = encodeURIComponent("'" + id + "' in parents and trashed = false");
+      return driveGet(token, "files?q=" + q + "&fields=nextPageToken,files(id,name,mimeType)&pageSize=1000&orderBy=name" +
+        "&supportsAllDrives=true&includeItemsFromAllDrives=true" + (page ? "&pageToken=" + encodeURIComponent(page) : ""))
+        .then(function (r) { return r.json(); }).then(function (j) {
+          var subs = [];
+          (j.files || []).forEach(function (f) { if (f.mimeType === FOLDER) subs.push(f.id); else add(f); });
+          var next = j.nextPageToken ? folder(id, depth, j.nextPageToken) : Promise.resolve();
+          return next.then(function () {
+            if (depth >= 4) return;
+            return subs.reduce(function (p, s) { return p.then(function () { return folder(s, depth + 1); }); }, Promise.resolve());
+          });
+        });
+    }
+    return docs.reduce(function (p, d) {
+      return p.then(function () { return d.mimeType === FOLDER ? folder(d.id, 0) : add(d); });
+    }, Promise.resolve()).then(function () { return out; });
+  }
+  function driveImport(kind) {
+    var cfg = draft.google;
+    if (gd.busy) return;
+    gd.busy = true;
+    var done = [], failed = 0, heic = 0;
+    driveLibs().then(function () { return driveToken(cfg); }).then(function (token) {
+      return drivePick(cfg, token).then(function (docs) {
+        if (!docs.length) return null;
+        toast("กำลังเปิดโฟลเดอร์ที่เลือก...");
+        return driveImages(token, docs).then(function (list) {
+          if (!list.length) {
+            var folders = docs.some(function (d) { return d.mimeType === FOLDER; });
+            toast(folders ? "ไม่พบรูปในโฟลเดอร์ที่เลือก ลองเปิดเข้าไปในโฟลเดอร์แล้วเลือกรูป (Shift+คลิก เลือกหลายรูป)" : "ไม่พบไฟล์รูปในที่เลือก", true);
+            return null;
+          }
+          var seen = driveSeen(), all = list.length;
+          list = list.filter(function (f) { return !seen[kind + ":" + f.id]; });
+          if (!list.length) { toast("รูปที่เลือก " + all + " รูป ดึงมาแล้วทั้งหมด", false); return null; }
+          if (list.length > 40 && !confirm("จะดึง " + list.length + " รูปจาก Google Drive ต่อเลยไหม?")) return null;
+          return list.reduce(function (p, f, i) {
+            return p.then(function () {
+              toast("กำลังดึงจาก Google Drive " + (i + 1) + "/" + list.length + " รูป...");
+              return driveGet(token, "files/" + f.id + "?alt=media&supportsAllDrives=true").then(function (r) { return r.blob(); }).then(function (b) {
+                return sendOne(kind, new File([b], f.name || "image", { type: b.type || f.mimeType }));
+              }).then(function (n) {
+                if (n) { done.push(n); seen[kind + ":" + f.id] = 1; localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); }
+                else { failed++; if (/heic|heif/.test(f.mimeType)) heic++; }
+              }, function () { failed++; });
+            });
+          }, Promise.resolve()).then(function () { return refreshFiles(); }).then(function () {
+            addFiles(kind, done);
+            toast("ดึงจาก Google Drive แล้ว " + done.length + " รูป" + (all > list.length ? " · ข้ามรูปที่เคยดึงแล้ว " + (all - list.length) + " รูป" : "") + (failed ? " · ไม่สำเร็จ " + failed + " รูป" : "") +
+              (heic ? " (รูป HEIC เปิดในเบราว์เซอร์นี้ไม่ได้ ลองใช้ Safari หรือแปลงเป็น JPG)" : ""), failed > 0);
+            return done.length;
+          });
+        });
+      });
+    }).catch(function (e) { toast(e.message || String(e), true); }).then(function () { gd.busy = false; });
+  }
+  /* the Google settings are kept at once (no publish), like saved looks */
+  function saveGoogle(g) {
+    draft.google = clone(g); pub.google = clone(g);
+    changed(); renderPanel();
+    gd.token = null;
+    return api("PATCH", "/api/settings", { google: g }).then(function () { toast("บันทึกการตั้งค่า Google แล้ว"); })
+      .catch(function (e) { toast("บันทึกไม่สำเร็จ: " + e.message, true); });
+  }
+  function driveCard() {
+    var g = draft.google, ready = /^\d+-.+\.apps\.googleusercontent\.com$/.test(g.clientId);
+    if (ready) driveLibs().catch(function () {});   // load early, so the sign-in popup opens straight from the click
+    var cid = el("input", { type: "text", value: g.clientId, placeholder: "1234567890-xxxx.apps.googleusercontent.com" });
+    var key = el("input", { type: "text", value: g.apiKey, placeholder: "AIza... (ไม่บังคับ)" });
+    var setup = el("details", { open: !ready }, [
+      el("summary", { style: "cursor:pointer;margin-top:10px" }, ["ตั้งค่า Google (ทำครั้งเดียว)"]),
+      el("p", { className: "hint" }, ["สร้าง OAuth Client ID ชนิด Web application ใน Google Cloud ของบริษัท แล้วใส่เว็บนี้ (" + location.origin + ") ใน Authorized JavaScript origins · ขั้นตอนเต็มอยู่ใน README"]),
+      field("OAuth Client ID", cid),
+      field("API key", key, "ใส่ถ้า Google ขอ (จำกัดให้ใช้ได้เฉพาะ Google Picker API และเว็บนี้)"),
+      el("button", { className: "btn small", on: { click: function () {
+        var id = cid.value.trim();
+        if (id && !/^\d+-.+\.apps\.googleusercontent\.com$/.test(id)) return toast("Client ID ต้องลงท้ายด้วย .apps.googleusercontent.com", true);
+        saveGoogle({ clientId: id, apiKey: key.value.trim() });
+      } } }, ["บันทึก"])
+    ]);
+    return el("div", { className: "card" }, [
+      el("h3", {}, ["จาก Google Drive ของบริษัท"]),
+      el("p", { className: "hint", style: "margin:0 0 10px" }, ["ใช้กับโฟลเดอร์ที่เปิดได้เฉพาะเมลบริษัท ไม่ต้องเปลี่ยนการแชร์ · ล็อกอินด้วยเมลบริษัท แล้วเลือกรูปหรือทั้งโฟลเดอร์ เครื่องนี้จะโหลดรูปแล้วอัปโหลดให้"]),
+      field("ใส่ไว้", kindSeg()),
+      el("button", { className: "btn primary", style: "width:100%", disabled: !ready, on: { click: function () { driveImport(impForm.kind); } } },
+        [ready ? "📂 เลือกรูปจาก Google Drive" : "ตั้งค่า Google ด้านล่างก่อน"]),
+      el("p", { className: "hint", style: "margin:6px 0 0" }, ["ดึงครั้งเดียวตามที่เลือก ไม่ดึงอัตโนมัติ ถ้ามีรูปใหม่ในโฟลเดอร์ให้กดเลือกอีกครั้ง"]),
+      setup
     ]);
   }
 
@@ -1037,6 +1212,11 @@
       return new Promise(function (res) { c.toBlob(function (b) { res({ blob: b, name: file.name.replace(/\.[^.]+$/, "") + ".jpg" }); }, "image/jpeg", .9); });
     });
   }
+  function sendOne(kind, f) {   // -> stored file name, or null when it failed
+    return shrink(f).then(function (x) {
+      return fetch("/api/upload?kind=" + kind + "&name=" + encodeURIComponent(x.name), { method: "POST", body: x.blob, headers: pinHeader() });
+    }).then(function (r) { return r.json(); }).then(function (j) { return j.file || null; }, function () { return null; });
+  }
   function upload(kind, fileList) {
     var list = Array.prototype.filter.call(fileList, function (f) { return /^image\//.test(f.type); });
     if (!list.length) return toast("ไม่พบไฟล์รูป (รองรับ jpg, png, webp)", true);
@@ -1044,9 +1224,7 @@
     toast("กำลังอัปโหลด " + list.length + " รูป...");
     return list.reduce(function (p, f) {
       return p.then(function () {
-        return shrink(f).then(function (x) {
-          return fetch("/api/upload?kind=" + kind + "&name=" + encodeURIComponent(x.name), { method: "POST", body: x.blob, headers: pinHeader() });
-        }).then(function (r) { return r.json(); }).then(function (j) { if (j.file) done.push(j.file); else failed++; }, function () { failed++; });
+        return sendOne(kind, f).then(function (n) { if (n) done.push(n); else failed++; });
       });
     }, Promise.resolve()).then(function () {
       return refreshFiles();
@@ -1084,6 +1262,7 @@
     draft = saved ? BS.merge(JSON.parse(saved)) : clone(pub);
     draft.display.brightness = pub.display.brightness;  // brightness and live state are always the server's
     draft.live = clone(pub.live);
+    draft.google = clone(pub.google);                   // saved at once, never part of a draft
     if (matchMedia("(min-width: 901px)").matches) buildPreview();
     EDITORS.forEach(function (x) { x.mount({ host: $("preview"), el: el, toast: toast,
       getDraft: function () { return draft; }, changed: changed,

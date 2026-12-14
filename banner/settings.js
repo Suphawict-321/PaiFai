@@ -53,6 +53,8 @@
     },
     /* saved looks: [{ name, theme, type, motion, sparkle, sparkShapes, sparkStyle }]; saved at once, like live */
     looks: [],
+    /* Google Drive picker (admin only): OAuth client ID + browser API key from Google Cloud; saved at once */
+    google: { clientId: "", apiKey: "" },
     /* live: changes reach the screens at once, with no draft/publish step */
     /* left: what the big screen's left half shows (LEFT_MODES key), set only from the live panel */
     live: { mode: "normal", message: "", sub: "", photo: "", agendaCurrent: -1, left: "team", leftSeconds: 20 }
