@@ -117,14 +117,25 @@ def member_name(file):
     return re.sub(r"[_-]+", " ", n).strip()
 
 
-def add_imported(kind, names):
+def tag_album(album, names):
+    """Pictures a link brought in carry its id, so frames can draw from that album only."""
+    with write_lock:
+        s = read_settings()
+        hit = [p for p in s.get("photos", []) if isinstance(p, dict) and p.get("file") in names and not p.get("album")]
+        for p in hit:
+            p["album"] = album
+        if hit:
+            write_json(SETTINGS, s)
+
+
+def add_imported(kind, names, album):
     """New files from an import go straight onto the screens' lists."""
     with write_lock:
         s = read_settings()
         if kind == "photos":
             lst = s.setdefault("photos", [])
             have = {p.get("file") for p in lst if isinstance(p, dict)}
-            lst.extend({"file": n, "where": "all", "hidden": False, "caption": ""} for n in names if n not in have)
+            lst.extend({"file": n, "where": "all", "hidden": False, "caption": "", "album": album} for n in names if n not in have)
         else:
             lst = s.setdefault("members", {}).setdefault("list", [])
             have = {m.get("file") for m in lst if isinstance(m, dict)}
@@ -400,7 +411,7 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/imports/run":
                 return self.send_json({"ok": importer.start(sid)})
             if path == "/api/imports/update":
-                return self.send_json({"ok": importer.update(sid, b.get("auto"), b.get("minutes"))})
+                return self.send_json({"ok": importer.update(sid, b.get("auto"), b.get("minutes"), b.get("name"))})
             if path == "/api/imports/remove":
                 importer.remove(sid)
                 return self.send_json({"ok": True})
@@ -448,6 +459,9 @@ def main():
     for k in KINDS:
         os.makedirs(os.path.join(ROOT, k), exist_ok=True)
     server = ThreadingHTTPServer(("", PORT), Handler)
+    for src in importer.sources:        # pictures imported before albums existed
+        if src.get("kind") == "photos":
+            tag_album(src["id"], set(filter(None, src.get("seen", {}).values())))
     importer.start_loop()
     ip = lan_ip()
     print("PaiFai พร้อมแล้ว (ปิดหน้าต่างนี้ = ปิดระบบ)")

@@ -86,6 +86,8 @@ test.describe("รูปภาพ", () => {
     await shot(page, info, "ลิงก์ที่ดึงอยู่");
     await expect.poll(async () => (await settings(page)).photos.length, { timeout: 15000 }).toBe(7);
 
+    expect((await settings(page)).photos.filter((p) => p.album).length, "รูปจากลิงก์ติดป้ายอัลบั้ม").toBe(3);
+
     await src.getByRole("button", { name: "ลบลิงก์" }).click();
     await expect(page.locator("#panel")).toContainText("ยังไม่มีลิงก์");
     expect((await settings(page)).photos.length, "รูปที่ดึงมาแล้วยังอยู่").toBe(7);

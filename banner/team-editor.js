@@ -72,8 +72,15 @@
   }
   function ctx() {
     var photos = photoList();
-    function slotNo(e) { return Math.max(0, els().filter(function (x) { return x.type === "slot"; }).indexOf(e)); }
-    function pick(e) { return photos.length ? photos[slotNo(e) % photos.length] : null; }   // preview: each slot a different photo
+    // preview: what the wall plan would show first (each changing frame a different photo)
+    var frames = [], plan = Wall.assign(D(), 0);
+    team().pages.forEach(function (p) { frames = frames.concat(p.elements.filter(Wall.isFrame)); });
+    var prefix = (R.where === "side" ? (R.key === "side" ? "side1" : R.key) : "main") + "/" + R.key + "/";
+    function slotNo(e) { return Math.max(0, frames.indexOf(e)); }
+    function pick(e) {
+      var file = plan[prefix + slotNo(e)];
+      return photos.find(function (p) { return p.file === file; }) || (photos.length ? photos[slotNo(e) % photos.length] : null);
+    }
     return { members: TK.members(D().members.list), theme: theme(), settings: D(),
       slotSrc: function (e) { var p = pick(e); return p ? "photos/" + encodeURIComponent(p.file) : TK.photoPlaceholder(slotNo(e)); },
       slotCap: function (e) { var p = pick(e); return (p && p.caption) || ""; } };
@@ -407,6 +414,21 @@
     }));
   }
   function setProp(e, k, v) { edit(function () { e[k] = v; }); }
+  function albumField(e) {
+    var list = o.albums(), known = list.some(function (a) { return a.id === e.album; });
+    var opts = [{ id: "", label: "รูปทั้งหมด" }].concat(list);
+    if (e.album && !known) opts.push({ id: e.album, label: "อัลบั้มของลิงก์ที่ลบแล้ว" });
+    return field("อัลบั้ม (ลิงก์ที่เมนูรูปภาพ → ดึงจากลิงก์)", o.el("select", { on: { change: function () { setProp(e, "album", this.value); } } },
+      opts.map(function (a) {
+        var n = (D().photos || []).filter(function (p) { return p && p.file && !p.hidden && (!a.id || p.album === a.id); }).length;
+        return o.el("option", { value: a.id, selected: a.id === (e.album || "") }, [a.label + " (" + n + " รูป)"]);
+      })));
+  }
+  function framesHint() {
+    var short = Wall.shortage(D());
+    return o.el("p", { className: "hint" }, ["เปลี่ยนรูปทุก " + D().timing.slideSeconds + " วินาที และไม่ซ้ำกับกรอบอื่นบนทุกจอในเวลาเดียวกัน" +
+      (short ? " · ⚠ ตอนนี้รูปไม่พอ ต้องเพิ่มอีกอย่างน้อย " + short + " รูป" : "")]);
+  }
 
   function propsPanel() {
     var list = selected(), el = o.el;
@@ -437,7 +459,9 @@
     }
     if (e.type === "image") {
       var ph = o.files().photos || [];
-      kids.push(field("รูป (จากโฟลเดอร์ photos)", ph.length
+      kids.push(field("เลือกรูปแบบไหน", seg({ fixed: "ติดรูปเดียว", random: "สุ่มจากอัลบั้ม" }, e.pick === "random" ? "random" : "fixed", function (k) { setProp(e, "pick", k); })));
+      if (e.pick === "random") kids.push(albumField(e), framesHint());
+      else kids.push(field("รูป (จากโฟลเดอร์ photos)", ph.length
         ? el("select", { on: { change: function () { setProp(e, "file", this.value); } } }, ph.map(function (f) { return el("option", { value: f, selected: f === e.file }, [f]); }))
         : el("p", { className: "hint" }, ["ยังไม่มีรูป อัปโหลดที่เมนูรูปภาพก่อน"])));
       kids.push(field("ทรง", seg(TK.SHAPES, e.shape, function (k) { setProp(e, "shape", k); })));
@@ -476,7 +500,7 @@
     }
     if (e.type === "slot") {
       kids.push(field("เทปด้านบน", seg({ pink: "ชมพู", blue: "ฟ้า", gold: "ทอง", none: "ไม่มี" }, e.tape, function (k) { setProp(e, "tape", k); })));
-      kids.push(el("p", { className: "hint" }, ["รูปจะเปลี่ยนตามรูปสไลด์ทุก " + D().timing.slideSeconds + " วินาที แต่ละกรอบได้รูปไม่ซ้ำกัน"]));
+      kids.push(albumField(e), framesHint());
     }
     if (e.type === "box") {
       kids.push(field("สีพื้น", seg(TK.FILLS, e.fill, function (k) { setProp(e, "fill", k); })));

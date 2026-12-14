@@ -17,12 +17,12 @@
     member:  { label: "การ์ดสมาชิก", lock: true,  props: { file: "", shape: "polaroid", showName: false } },
     text:    { label: "ข้อความ",     lock: false, props: { text: "ข้อความ", font: "Kanit", style: "whiteBold" } },
     sticker: { label: "สติกเกอร์",   lock: true,  props: { glyph: "✦", color: "#ffe066" } },
-    image:   { label: "รูปตกแต่ง",   lock: false, props: { file: "", shape: "rounded" } },
+    image:   { label: "รูปตกแต่ง",   lock: false, props: { file: "", shape: "rounded", pick: "fixed", album: "" } },
     box:     { label: "กล่องพื้นหลัง", lock: false, props: { fill: "glass", radius: 40, opacity: 1 } },
     /* text from the ข้อความ menu, in that line's font and style from the ตัวอักษร menu */
     role:    { label: "ข้อความหลัก", lock: false, props: { role: "main", float: false } },
     /* a polaroid that keeps changing to the next slideshow photo */
-    slot:    { label: "กรอบรูปสไลด์", lock: true,  props: { tape: "pink" } }
+    slot:    { label: "กรอบรูปสไลด์", lock: true,  props: { tape: "pink", album: "" } }
   };
   var ROLES = { version: "เลขเวอร์ชัน", top: "บรรทัดบน", main: "ชื่อหลัก", sub: "บรรทัดล่าง" };
   var TAPES = { pink: "rgba(255,120,200,.55)", blue: "rgba(110,210,255,.5)", gold: "rgba(255,210,90,.55)", none: "" };
@@ -131,14 +131,22 @@
       }
     },
     image: function (doc, n, e, ctx) {
-      var src = e.file ? "photos/" + encodeURIComponent(e.file) : memberPlaceholder(5);
+      var src = e.file ? "photos/" + encodeURIComponent(e.file) : memberPlaceholder(5), box;
+      var random = e.pick === "random";
+      if (random && ctx.slotSrc) src = ctx.slotSrc(e);
       if (e.shape === "polaroid") {
         var p = e.w * .05;
         n.style.background = "#efe9de";
         n.style.padding = p + "px " + p + "px " + p * 2.6 + "px";
         n.style.boxShadow = "0 16px 30px rgba(0,0,0,.5)";
-        photoBox(doc, n, src, "polaroid", e.w - 2 * p, Math.max(10, e.h - p * 3.6), ctx.theme);
-      } else photoBox(doc, n, src, e.shape, e.w, e.h, ctx.theme, false);
+        box = photoBox(doc, n, src, "polaroid", e.w - 2 * p, Math.max(10, e.h - p * 3.6), ctx.theme);
+      } else box = photoBox(doc, n, src, e.shape, e.w, e.h, ctx.theme, false);
+      if (random && ctx.slots) { box.textContent = ""; box.classList.add("ph"); ctx.slots.push(box); }   // the screen fills and changes it
+      else if (random && ctx.slotSrc) {
+        var badge = n.appendChild(doc.createElement("div"));
+        badge.textContent = "🔀 สุ่ม";
+        badge.style.cssText = "position:absolute;left:8px;top:8px;padding:4px 14px;border-radius:30px;background:rgba(0,0,0,.7);color:#fff;font-size:" + Math.max(18, e.w * .07) + "px";
+      }
     },
     text: function (doc, n, e) {
       fitText(doc, n, e, { font: e.font, style: e.style }, e.text);

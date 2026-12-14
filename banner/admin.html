@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <script src="settings.js"></script>
 <script src="team.js"></script>
+<script src="wall.js"></script>
 <script src="team-editor.js"></script>
 <script src="backup-zip.js"></script>
 <style>
@@ -859,6 +860,7 @@
         ]);
       }));
       return heading("รูปสไลด์ (โพลารอยด์)", "ทั้งหมด " + list.length + " รูป · แสดงอยู่ " + shown + " รูป").concat([
+        Wall.shortage(draft) ? el("p", { className: "hint short" }, ["⚠ กรอบรูปบนจอมีมากกว่ารูป บางกรอบจะขึ้นรูปซ้ำกัน เพิ่มอีกอย่างน้อย " + Wall.shortage(draft) + " รูปเพื่อไม่ให้ซ้ำ"]) : null,
         dropzone("photos"),
         unusedNotice("photos", unused),
         list.length ? grid : el("p", { className: "hint" }, ["ยังไม่มีรูป ตอนนี้จอแสดงรูปตัวอย่างไปก่อน"])
@@ -894,6 +896,17 @@
 
   /* ================= imports from links ================= */
   var imports = null, importTimer = null, srcBox = null;
+  /* each link is an album that photo frames can draw from */
+  function albumName(x, i) { return x.name || "อัลบั้ม " + (i + 1) + " · " + x.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 34); }
+  function albums() {
+    var list = imports ? imports.sources.filter(function (x) { return x.kind === "photos"; }) : [];
+    return list.slice().reverse().map(function (x, i) { return { id: x.id, label: albumName(x, i) }; });
+  }
+  function tagAlbums(server) {   // album ids the server added must survive this page's next publish
+    var by = {};
+    server.photos.forEach(function (p) { if (p.album) by[p.file] = p.album; });
+    [draft, pub].forEach(function (s) { s.photos.forEach(function (p) { if (by[p.file]) p.album = by[p.file]; }); });
+  }
   var impForm = { url: "", kind: "photos", auto: false, minutes: 2 };
   var SRC_TYPES = { "drive-folder": "📁 โฟลเดอร์ Google Drive", "drive-file": "🖼 ไฟล์ Google Drive", web: "🌐 เว็บ" };
   function loadImports() {
@@ -908,7 +921,7 @@
     });
   }
   function drawSources() {   // only the list redraws, so typing in the form is never interrupted
-    if (!srcBox || !imports) return;
+    if (!srcBox || !imports || srcBox.contains(document.activeElement) && /text|number/.test(document.activeElement.type)) return;
     srcBox.innerHTML = "";
     if (!imports.sources.length) { srcBox.appendChild(el("p", { className: "hint" }, ["ยังไม่มีลิงก์"])); return; }
     imports.sources.forEach(function (x) {
@@ -919,6 +932,8 @@
       var mins = el("input", { type: "number", min: 1, max: 120, value: x.minutes, on: { change: function () { api("POST", "/api/imports/update", { id: x.id, minutes: +this.value || 2 }).then(loadImports); } } });
       srcBox.appendChild(el("div", { className: "src" }, [
         el("b", {}, [SRC_TYPES[x.type] || x.type, " → ", x.kind === "members" ? "สมาชิก" : "รูปสไลด์"]),
+        x.kind === "photos" ? el("input", { type: "text", value: x.name || "", maxLength: 60, placeholder: "ตั้งชื่ออัลบั้ม เช่น รูปแขกในงาน", style: "width:100%;margin:6px 0",
+          on: { change: function () { api("POST", "/api/imports/update", { id: x.id, name: this.value }).then(loadImports); } } }) : null,
         el("div", { className: "u", title: x.url }, [x.url]),
         el("div", { className: "st" + (x.status === "error" ? " err" : "") }, [st]),
         el("div", { className: "row" }, [
@@ -1146,6 +1161,7 @@
   var serverVersion = null;
   function absorb(raw) {
     var cur = BS.merge(raw), added = 0;
+    tagAlbums(cur);
     cur.photos.forEach(function (p) {
       if (!p.file || removed[p.file]) return;
       if (!draft.photos.some(function (x) { return x.file === p.file; })) { draft.photos.push(clone(p)); added++; }
@@ -1263,10 +1279,12 @@
     draft.display.brightness = pub.display.brightness;  // brightness and live state are always the server's
     draft.live = clone(pub.live);
     draft.google = clone(pub.google);                   // saved at once, never part of a draft
+    tagAlbums(pub);
+    loadImports().then(function () { if (tab !== "live") renderPanel(); }).catch(function () {});
     if (matchMedia("(min-width: 901px)").matches) buildPreview();
     EDITORS.forEach(function (x) { x.mount({ host: $("preview"), el: el, toast: toast,
       getDraft: function () { return draft; }, changed: changed,
-      refresh: function () { renderPanel(); }, files: function () { return files; } }); });
+      refresh: function () { renderPanel(); }, files: function () { return files; }, albums: albums }); });
     renderNav(); renderPanel(); syncBright(); changed(); pollStatus(); watchServer();
     if (saved && JSON.stringify(draft) !== JSON.stringify(pub)) toast("โหลดการแก้ไขที่ค้างไว้ (ยังไม่เผยแพร่)");
   }, function () {

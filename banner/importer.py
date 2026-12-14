@@ -176,7 +176,7 @@ class Importer:
         self.root = root
         self.state_file = os.path.join(root, "imports.json")
         self.unique_name = unique_name      # (kind, wanted name) -> free file name or None
-        self.on_added = on_added            # (kind, [file names]) -> None
+        self.on_added = on_added            # (kind, [file names], source id) -> None
         self.lock = threading.Lock()
         self.running = set()
         try:
@@ -211,7 +211,7 @@ class Importer:
         self.start(src["id"])
         return src["id"]
 
-    def update(self, sid, auto=None, minutes=None):
+    def update(self, sid, auto=None, minutes=None, name=None):
         with self.lock:
             s = self.find(sid)
             if s:
@@ -219,6 +219,8 @@ class Importer:
                     s["auto"] = bool(auto)
                 if minutes is not None:
                     s["minutes"] = max(1, min(120, int(minutes)))
+                if name is not None:
+                    s["name"] = str(name).strip()[:60]
                 self.save()
             return bool(s)
 
@@ -257,7 +259,7 @@ class Importer:
                 else:
                     skipped += 1
             if new:
-                self.on_added(src["kind"], new)
+                self.on_added(src["kind"], new, sid)
                 error = ""      # some came through: a failed one is not the headline
         except (IOError, subprocess.SubprocessError) as e:
             error = str(e)

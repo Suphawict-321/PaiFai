@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <script src="settings.js"></script>
 <script src="team.js"></script>
+<script src="wall.js"></script>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   #viewport { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
@@ -541,18 +542,13 @@
     box.querySelectorAll(".float").forEach(function (n, k) { animate(n, 7, k * 2.3); });
     var slots = ctx.slots.map(function (ph, k) {
       el("img", "", ph); el("img", "", ph);
-      ph._capEl = ph.parentNode.querySelector(".tk-cap"); ph._capDef = "";
-      animate(ph.parentNode, 9, k * 1.7);
+      if (ph.parentNode.classList.contains("tk-slot")) {
+        ph._capEl = ph.parentNode.querySelector(".tk-cap"); ph._capDef = "";
+        animate(ph.parentNode, 9, k * 1.7);
+      }
       return ph;
     });
-    if (slots.length) {
-      var photos = src.photos, shift = (sideN - 1 > 0 ? sideN - 1 : 0) * slots.length;   // small screens: each its own photos
-      everyClock(slideMs(), function (t, first) {
-        slots.forEach(function (ph, k) {
-          later(function () { var n = photos.length; swap(ph, photos[(((t * slots.length + k + shift) % n) + n) % n]); }, first ? 0 : k * 280);
-        });
-      });
-    }
+    if (slots.length) showFrames(slots, (screen === "main" ? "main" : "side" + sideN) + "/" + key, 280);
     if (pages.length > 1) {
       everyClock(Math.max(4, +S.timing.memberPageSeconds || 12) * 1000, function (t) {
         var k = ((t % pages.length) + pages.length) % pages.length;
@@ -637,16 +633,21 @@
       { x: frameRight + 110, y: 110, w: 270, r: -5 },
       { x: frameRight + 150, y: 1450, w: 290, r: 6 }
     ];
-    var photos = src.photos;
     var phs = slots.map(function (s, k) { s.i = k; return polaroid(hero, s); });
+    showFrames(phs, "main/classic", 280);
+  }
+
+  /* frames take their pictures from the wall-wide plan (wall.js), so no two match */
+  function photoUrl(file) { return file[0] === "#" ? photoPlaceholder(+file.slice(1)) : enc("photos/" + file); }
+  function showFrames(phs, prefix, gap, o) {
+    o = o || {};
     everyClock(slideMs(), function (t, first) {
+      var plan = Wall.assign(S, t);
       phs.forEach(function (ph, k) {
-        later(function () {
-          var n = photos.length;
-          swap(ph, photos[(((t * phs.length + k) % n) + n) % n]);
-        }, first ? 0 : k * 280);
+        var file = plan[prefix + "/" + k];
+        if (file) later(function () { swap(ph, photoUrl(file), o.kb); }, first ? 0 : k * gap);
       });
-    });
+    }, o.delay);
   }
 
   /* ================= SIDE 1080 x 1920 ================= */
@@ -655,14 +656,10 @@
   function sideTop(cfg) { var t = SIDE_TOP[cfg.mode] || SIDE_TOP.photos; return t[cfg.head === false ? 1 : 0]; }
   var SIDE = {
     photos: function (src, n, cfg) {
-      var w = 860, photos = src.photos;
+      var w = 860;
       var ph = polaroid(stage, { i: n, x: (1080 - w) / 2, y: sideTop(cfg), w: w, r: (n % 2 ? -2.5 : 2.5), aspect: "4 / 5", cap: cfg.caption });
       ph.parentNode.style.animation = "none";
-      var len = photos.length, ms = slideMs();
-      var offset = Math.floor(len * (n - 1) / 5) + 3;
-      everyClock(ms, function (t) {
-        swap(ph, photos[(((t + offset) % len) + len) % len], ms + 1500);
-      }, (n - 1) * (+S.timing.sideStaggerMs || 0));
+      showFrames([ph], "side" + n + "/classic", 0, { kb: slideMs() + 1500, delay: (n - 1) * (+S.timing.sideStaggerMs || 0) });
     },
     members: function (src, n, cfg) {
       var row = css(el("div", "abs", stage), { left: 0, width: 1080, top: sideTop(cfg), display: "flex", justifyContent: "center", gap: "40px", zIndex: 2 });
@@ -754,18 +751,11 @@
 
   /* ================= render ================= */
   function sources() {
-    var where = screen === "main" ? "main" : "side";
-    var visible = S.photos.filter(function (p) { return p && p.file && !p.hidden; });
-    var mine = visible.filter(function (p) { return (p.where || "all") === "all" || p.where === where; });
     CAPS = {};
     S.photos.forEach(function (p) { if (p && p.file && p.caption) CAPS[enc("photos/" + p.file)] = p.caption; });
-    var photos = (mine.length ? mine : visible).map(function (p) { return enc("photos/" + p.file); });
-    if (!photos.length) photos = Array.from({ length: 12 }, function (_, i) { return photoPlaceholder(i); });
-    else if (S.timing.shuffle) photos = shuffle(photos, 20261210);
-
     var members = S.members.list.filter(function (x) { return x && x.file; }).map(function (x) { return { src: enc("members/" + x.file), name: x.name || "" }; });
     if (!members.length) members = Array.from({ length: 10 }, function (_, i) { return { src: memberPlaceholder(i), name: "สมาชิก " + (i + 1) }; });
-    return { photos: photos, members: members };
+    return { members: members };
   }
 
   var leftMode = null;
