@@ -170,18 +170,29 @@ const historyTime = (id) => id.slice(0, 4) + "-" + id.slice(4, 6) + "-" + id.sli
 function memberName(file) {
   return file.replace(/\.[^.]+$/, "").replace(/^\d+[\s._-]*/, "").replace(/[_-]+/g, " ").trim();
 }
-async function addImported(env, kind, names) {   // new files from an import go straight onto the lists
+async function addImported(env, kind, names, album) {   // new files from an import go straight onto the lists
   const s = JSON.parse((await getKV(env, "settings")) || "{}");
   if (kind === "photos") {
     const lst = (s.photos = Array.isArray(s.photos) ? s.photos : []);
     const have = new Set(lst.map((p) => p && p.file));
-    names.forEach((n) => { if (!have.has(n)) lst.push({ file: n, where: "all", hidden: false, caption: "" }); });
+    names.forEach((n) => { if (!have.has(n)) lst.push({ file: n, where: "all", hidden: false, caption: "", album }); });
   } else {
     s.members = s.members || {};
     const lst = (s.members.list = Array.isArray(s.members.list) ? s.members.list : []);
     const have = new Set(lst.map((m) => m && m.file));
     names.forEach((n) => { if (!have.has(n)) lst.push({ file: n, name: memberName(n) }); });
   }
+  await env.DB.batch([env.DB.prepare("UPDATE kv SET v = ? WHERE k = 'settings'").bind(JSON.stringify(s)), bump(env)]);
+}
+
+// pictures imported before albums existed get their link's id, from what each link remembers taking
+async function tagAlbums(env, sources) {
+  const by = {};
+  sources.forEach((src) => { if (src.kind === "photos") Object.values(src.seen || {}).forEach((n) => { if (n) by[n] = src.id; }); });
+  const s = JSON.parse((await getKV(env, "settings")) || "{}");
+  const hit = (Array.isArray(s.photos) ? s.photos : []).filter((p) => p && !p.album && by[p.file]);
+  if (!hit.length) return;
+  hit.forEach((p) => { p.album = by[p.file]; });
   await env.DB.batch([env.DB.prepare("UPDATE kv SET v = ? WHERE k = 'settings'").bind(JSON.stringify(s)), bump(env)]);
 }
 
@@ -381,7 +392,7 @@ async function step(env, sid, budget) {
           if (name) fresh.push(name);
         } catch (e) { s.runError = String(e.message || e); }
       }
-      if (fresh.length) { await addImported(env, s.kind, fresh); s.runAdded += fresh.length; }
+      if (fresh.length) { await addImported(env, s.kind, fresh, s.id); s.runAdded += fresh.length; }
       if (!s.pending.length) {
         s.added = (s.added || 0) + s.runAdded;
         s.lastAdded = s.runAdded;
@@ -454,6 +465,7 @@ async function api(req, env, ctx, url) {
       const stale = Date.now() - STEP_LEASE;
       const busy = rows.filter((s) => s.status === "running" && s._lock < stale);
       if (busy.length) ctx.waitUntil(runSteps(env, busy.map((s) => s.id)));   // the admin watching moves runs along
+      else if (!rows.some((s) => s.status === "running")) ctx.waitUntil(tagAlbums(env, rows));   // never while an import writes settings
       return json({ sources: rows.map(publicSource), sips: false });
     }
     return notFound();
@@ -546,6 +558,7 @@ async function api(req, env, ctx, url) {
       // only the two fields change: a step may be writing the rest right now
       await env.DB.prepare("UPDATE sources SET data = json_set(data, '$.auto', json(?), '$.minutes', ?) WHERE id = ?")
         .bind(s.auto ? "true" : "false", s.minutes, sid).run();
+      if (b.name != null) await env.DB.prepare("UPDATE sources SET data = json_set(data, '$.name', ?) WHERE id = ?").bind(String(b.name).trim().slice(0, 60), sid).run();
       return json({ ok: true });
     }
     return notFound();
