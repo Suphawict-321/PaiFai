@@ -38,6 +38,11 @@ test.describe("รูปภาพ", () => {
     expect(s.photos[1].where).toBe("main");
     const files = await (await page.request.get("/api/files")).json();
     expect(files.photos).toHaveLength(4);
+
+    await upload(page, fixture("slide-1.png", "slide-2.png"));      // same names again
+    await toast(page, "ข้ามรูปชื่อซ้ำ 2 รูป");
+    await expect(cards).toHaveCount(4);
+    expect((await (await page.request.get("/api/files")).json()).photos, "ไม่มีไฟล์ซ้ำ").toHaveLength(4);
   });
 
   test("ไฟล์ที่ไม่ใช่รูปถูกปฏิเสธ", async ({ page }) => {
@@ -91,5 +96,12 @@ test.describe("รูปภาพ", () => {
     await src.getByRole("button", { name: "ลบลิงก์" }).click();
     await expect(page.locator("#panel")).toContainText("ยังไม่มีลิงก์");
     expect((await settings(page)).photos.length, "รูปที่ดึงมาแล้วยังอยู่").toBe(7);
+
+    await page.locator('#panel input[type="url"]').fill("http://localhost:8094/fixtures/gallery.html");   // the same link, added afresh
+    await panelBtn(page, "⬇ ดึงรูป").click();
+    await expect(src.locator(".st")).not.toContainText("กำลัง", { timeout: 45000 });
+    await expect.poll(async () => (await (await page.request.get("/api/imports")).json()).sources[0].status, { timeout: 45000 }).toBe("done");
+    expect((await (await page.request.get("/api/files")).json()).photos, "ลิงก์เดิมไม่ได้ไฟล์ซ้ำ").toHaveLength(7);
+    await src.getByRole("button", { name: "ลบลิงก์" }).click();
   });
 });

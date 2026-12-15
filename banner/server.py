@@ -99,6 +99,20 @@ def safe_base(name):
     return base[:80], ext
 
 
+def same_name(kind, name):
+    """A picture already in kind/ with this name (extension and case ignored), so
+    it is not stored twice. "image" is what phones and nameless links call
+    everything, so it never counts."""
+    parts = safe_base(name)
+    if not parts or parts[0].casefold() == "image":
+        return None
+    for f in sorted(os.listdir(os.path.join(ROOT, kind))):
+        base, ext = os.path.splitext(f)
+        if ext.lower() in EXTS and base.casefold() == parts[0].casefold():
+            return f
+    return None
+
+
 def unique_name(kind, name):
     parts = safe_base(name)
     if not parts:
@@ -143,7 +157,7 @@ def add_imported(kind, names, album):
         write_json(SETTINGS, s)
 
 
-importer = Importer(ROOT, unique_name, add_imported)
+importer = Importer(ROOT, unique_name, add_imported, same_name)
 
 
 # ---------------------------------------------------------------- PIN
@@ -438,6 +452,9 @@ class Handler(SimpleHTTPRequestHandler):
                 data = self.body()
             except ValueError as e:
                 return self.send_json({"error": str(e)}, 413)
+            same = same_name(kind, (q.get("name") or [""])[0])
+            if same:
+                return self.send_json({"file": same, "duplicate": True})
             with open(os.path.join(ROOT, kind, name), "wb") as f:
                 f.write(data)
             return self.send_json({"file": name})

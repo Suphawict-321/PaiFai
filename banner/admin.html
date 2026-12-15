@@ -1087,7 +1087,7 @@
     var cfg = draft.google;
     if (gd.busy) return;
     gd.busy = true;
-    var done = [], failed = 0, heic = 0;
+    var done = [], failed = 0, heic = 0, dup = 0;
     driveLibs().then(function () { return driveToken(cfg); }).then(function (token) {
       return drivePick(cfg, token).then(function (docs) {
         if (!docs.length) return null;
@@ -1107,14 +1107,14 @@
               toast("กำลังดึงจาก Google Drive " + (i + 1) + "/" + list.length + " รูป...");
               return driveGet(token, "files/" + f.id + "?alt=media&supportsAllDrives=true").then(function (r) { return r.blob(); }).then(function (b) {
                 return sendOne(kind, new File([b], f.name || "image", { type: b.type || f.mimeType }));
-              }).then(function (n) {
-                if (n) { done.push(n); seen[kind + ":" + f.id] = 1; localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); }
+              }).then(function (j) {
+                if (j) { done.push(j.file); if (j.duplicate) dup++; seen[kind + ":" + f.id] = 1; localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); }
                 else { failed++; if (/heic|heif/.test(f.mimeType)) heic++; }
               }, function () { failed++; });
             });
           }, Promise.resolve()).then(function () { return refreshFiles(); }).then(function () {
             addFiles(kind, done);
-            toast("ดึงจาก Google Drive แล้ว " + done.length + " รูป" + (all > list.length ? " · ข้ามรูปที่เคยดึงแล้ว " + (all - list.length) + " รูป" : "") + (failed ? " · ไม่สำเร็จ " + failed + " รูป" : "") +
+            toast("ดึงจาก Google Drive แล้ว " + (done.length - dup) + " รูป" + (dup ? " · ข้ามรูปชื่อซ้ำ " + dup + " รูป" : "") + (all > list.length ? " · ข้ามรูปที่เคยดึงแล้ว " + (all - list.length) + " รูป" : "") + (failed ? " · ไม่สำเร็จ " + failed + " รูป" : "") +
               (heic ? " (รูป HEIC เปิดในเบราว์เซอร์นี้ไม่ได้ ลองใช้ Safari หรือแปลงเป็น JPG)" : ""), failed > 0);
             return done.length;
           });
@@ -1194,7 +1194,10 @@
 
   /* ================= uploads ================= */
   function addFiles(kind, names) {
+    var listed = (kind === "photos" ? draft.photos : draft.members.list).map(function (x) { return x.file; });
     names.forEach(function (n) {
+      if (listed.indexOf(n) >= 0) return;
+      listed.push(n);
       if (kind === "photos") draft.photos.push({ file: n, where: "all", hidden: false });
       else draft.members.list.push({ file: n, name: n.replace(/\.[^.]+$/, "").replace(/^\d+[\s._-]*/, "").replace(/[_-]+/g, " ").trim() });
     });
@@ -1228,25 +1231,25 @@
       return new Promise(function (res) { c.toBlob(function (b) { res({ blob: b, name: file.name.replace(/\.[^.]+$/, "") + ".jpg" }); }, "image/jpeg", .9); });
     });
   }
-  function sendOne(kind, f) {   // -> stored file name, or null when it failed
+  function sendOne(kind, f) {   // -> { file, duplicate } as stored, or null when it failed
     return shrink(f).then(function (x) {
       return fetch("/api/upload?kind=" + kind + "&name=" + encodeURIComponent(x.name), { method: "POST", body: x.blob, headers: pinHeader() });
-    }).then(function (r) { return r.json(); }).then(function (j) { return j.file || null; }, function () { return null; });
+    }).then(function (r) { return r.json(); }).then(function (j) { return j.file ? j : null; }, function () { return null; });
   }
   function upload(kind, fileList) {
     var list = Array.prototype.filter.call(fileList, function (f) { return /^image\//.test(f.type); });
     if (!list.length) return toast("ไม่พบไฟล์รูป (รองรับ jpg, png, webp)", true);
-    var done = [], failed = 0;
+    var done = [], failed = 0, dup = 0;
     toast("กำลังอัปโหลด " + list.length + " รูป...");
     return list.reduce(function (p, f) {
       return p.then(function () {
-        return sendOne(kind, f).then(function (n) { if (n) done.push(n); else failed++; });
+        return sendOne(kind, f).then(function (j) { if (!j) return failed++; done.push(j.file); if (j.duplicate) dup++; });
       });
     }, Promise.resolve()).then(function () {
       return refreshFiles();
     }).then(function () {
       addFiles(kind, done);
-      toast("อัปโหลดแล้ว " + done.length + " รูป" + (failed ? " · ไม่สำเร็จ " + failed + " รูป" : ""), failed > 0);
+      toast("อัปโหลดแล้ว " + (done.length - dup) + " รูป" + (dup ? " · ข้ามรูปชื่อซ้ำ " + dup + " รูป" : "") + (failed ? " · ไม่สำเร็จ " + failed + " รูป" : ""), failed > 0);
     });
   }
 

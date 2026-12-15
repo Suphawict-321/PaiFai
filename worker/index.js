@@ -144,6 +144,14 @@ function uniqueName(name, taken) {    // taken: Set of names already in that fol
   while (taken.has(c)) c = base + "-" + n++ + e;
   return c;
 }
+// A stored picture with this name (extension and case ignored), so it is not stored
+// twice. "image" is what phones and nameless links call everything, so it never counts.
+function sameName(name, taken) {
+  const stem = (n) => n.slice(0, n.length - ext(n).length).toLowerCase();
+  const parts = safeBase(name);
+  if (!parts || parts[0].toLowerCase() === "image") return null;
+  return [...taken].sort().find((n) => stem(n) === parts[0].toLowerCase()) || null;
+}
 async function serveFile(req, env, key) {
   const obj = await env.FILES.get(key, { onlyIf: req.headers });
   if (!obj) return new Response("not found", { status: 404 });
@@ -297,6 +305,8 @@ function imageSize(b, e) {            // [w, h] from the file header, [0, 0] whe
 }
 
 async function download(env, it, kind, taken) {   // -> stored name, or null when not wanted
+  const base = (it.name || "").replace(/\.[^.]*$/, "") || "image";
+  if (sameName(base + ".jpg", taken)) return null;
   const r = await fetch(it.url, { headers: { "User-Agent": UA }, redirect: "follow" });
   if (r.status >= 400) throw new Error("ดาวน์โหลดไม่ได้ (HTTP " + r.status + ")");
   if (+r.headers.get("Content-Length") > MAX_FILE) throw new Error("ไฟล์ใหญ่เกินไป");
@@ -312,7 +322,6 @@ async function download(env, it, kind, taken) {   // -> stored name, or null whe
     const [w, h] = imageSize(bytes, e);
     if (Math.max(w, h) > 0 && Math.max(w, h) < MIN_WEB_SIDE) return null;
   }
-  const base = (it.name || "").replace(/\.[^.]*$/, "") || "image";
   const name = uniqueName(base + e, taken);
   if (!name) return null;
   taken.add(name);
@@ -517,7 +526,11 @@ async function api(req, env, ctx, url) {
     if (!KINDS.includes(kind) || !safeBase(q.get("name") || "")) return json({ error: "รองรับเฉพาะไฟล์ jpg, png, webp, gif" }, 400);
     if (+req.headers.get("Content-Length") > MAX_FILE) return json({ error: "ไฟล์ใหญ่เกินไป" }, 413);
     // replace=1 keeps the name (a backup being restored); otherwise never overwrite
-    const name = q.get("replace") === "1" ? safeBase(q.get("name")).join("") : uniqueName(q.get("name"), new Set(await listNames(env, kind)));
+    const replace = q.get("replace") === "1";
+    const taken = new Set(replace ? [] : await listNames(env, kind));
+    const same = !replace && sameName(q.get("name"), taken);
+    if (same) return json({ file: same, duplicate: true });
+    const name = replace ? safeBase(q.get("name")).join("") : uniqueName(q.get("name"), taken);
     const data = await req.arrayBuffer();
     if (data.byteLength > MAX_FILE) return json({ error: "ไฟล์ใหญ่เกินไป" }, 413);
     await env.FILES.put(kind + "/" + name, data, { httpMetadata: { contentType: TYPES[ext(name)] } });

@@ -172,10 +172,11 @@ def resolve(url):
 # ---------------------------------------------------------------- the importer
 
 class Importer:
-    def __init__(self, root, unique_name, on_added):
+    def __init__(self, root, unique_name, on_added, same_name):
         self.root = root
         self.state_file = os.path.join(root, "imports.json")
         self.unique_name = unique_name      # (kind, wanted name) -> free file name or None
+        self.same_name = same_name          # (kind, wanted name) -> file already stored under it or None
         self.on_added = on_added            # (kind, [file names], source id) -> None
         self.lock = threading.Lock()
         self.running = set()
@@ -276,7 +277,9 @@ class Importer:
             self.running.discard(sid)
 
     def download(self, it, kind):
-        """-> file name kept in kind/, or None when the picture is not wanted (too small)."""
+        """-> file name kept in kind/, or None when the picture is not wanted (too small, or already there)."""
+        if it.get("name") and self.same_name(kind, os.path.splitext(it["name"])[0] + ".jpg"):
+            return None
         tmpdir = tempfile.mkdtemp()
         try:
             raw = os.path.join(tmpdir, "raw")
