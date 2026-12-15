@@ -374,14 +374,14 @@
   function agendaNow() {
     var st = BS.agendaState(draft), it = draft.agenda.items;
     var box = el("div", { className: "now" }, [
-      el("small", {}, [st.manual ? "ตอนนี้ (กำหนดเอง)" : "ตอนนี้ (ตามเวลา)"]),
+      el("small", {}, ["ตอนนี้"]),
       el("b", {}, [st.cur >= 0 ? (it[st.cur].time + "  " + it[st.cur].title) : "ยังไม่เริ่ม"]),
-      st.next >= 0 ? el("small", {}, ["ถัดไป: " + it[st.next].time + " " + it[st.next].title + (st.toNext ? " (อีก " + st.toNext + " นาที)" : "")]) : null
+      st.next >= 0 ? el("small", {}, ["ถัดไป: " + it[st.next].time + " " + it[st.next].title]) : null
     ]);
     var nav = el("div", { className: "navrow" }, [
-      el("button", { className: "btn", disabled: st.cur <= 0, on: { click: function () { setLive({ agendaCurrent: st.cur - 1 }); } } }, ["◀ ก่อนหน้า"]),
+      el("button", { className: "btn", disabled: st.cur < 0, on: { click: function () { setLive({ agendaCurrent: st.cur - 1 }); } } }, ["◀ ก่อนหน้า"]),
       el("button", { className: "btn", disabled: st.next < 0, on: { click: function () { setLive({ agendaCurrent: st.next }); } } }, ["ถัดไป ▶"]),
-      el("button", { className: "btn", disabled: !st.manual, on: { click: function () { setLive({ agendaCurrent: -1 }); } } }, ["ตามเวลา"])
+      el("button", { className: "btn", disabled: st.cur < 0, on: { click: function () { setLive({ agendaCurrent: -1 }); } } }, ["ยังไม่เริ่ม"])
     ]);
     return el("div", {}, [box, nav]);
   }

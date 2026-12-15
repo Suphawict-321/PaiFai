@@ -91,15 +91,38 @@ test.describe("ควบคุมสด", () => {
     await expect.poll(async () => (await live(page)).left).toBe("team");
   });
 
-  test("เลื่อนกำหนดการ ก่อนหน้า/ถัดไป/ตามเวลา", async ({ page }) => {
+  test("เลื่อนกำหนดการ ก่อนหน้า/ถัดไป/ยังไม่เริ่ม ขึ้นจอจริง", async ({ page, context }, info) => {
+    await card(page, "จอใหญ่ฝั่งซ้าย").getByRole("button", { name: "กำหนดการ" }).click();
+    await expect.poll(async () => (await live(page)).left).toBe("agenda");
+    const scr = await openScreen(context, "main");
+    const now = scr.locator(".ag-row.now");
     const box = card(page, "กำหนดการ").last();
-    // which way is open depends on the clock: after the last item there is no "next"
-    const next = box.getByRole("button", { name: "ถัดไป ▶" });
-    await (await next.isEnabled() ? next : box.getByRole("button", { name: "◀ ก่อนหน้า" })).click();
-    await expect.poll(async () => (await live(page)).agendaCurrent).toBeGreaterThanOrEqual(0);
-    await expect(box.locator(".now small").first()).toHaveText("ตอนนี้ (กำหนดเอง)");
-    await box.getByRole("button", { name: "ตามเวลา" }).click();
+    // only the operator moves the schedule, never the clock: it starts at "not started"
+    const reset = box.getByRole("button", { name: "ยังไม่เริ่ม" });
+    if (await reset.isEnabled()) await reset.click();
     await expect.poll(async () => (await live(page)).agendaCurrent).toBe(-1);
-    await expect(box.locator(".now small").first()).toHaveText("ตอนนี้ (ตามเวลา)");
+    await expect(box.locator(".now b")).toHaveText("ยังไม่เริ่ม");
+    await expect(scr.locator(".ag-row").first()).toBeVisible();
+    await expect(now).toHaveCount(0);
+
+    await box.getByRole("button", { name: "ถัดไป ▶" }).click();
+    await box.getByRole("button", { name: "ถัดไป ▶" }).click();
+    await expect.poll(async () => (await live(page)).agendaCurrent).toBe(1);
+    await expect(now).toHaveCount(1);
+    await expect(now.locator(".ag-badge")).toHaveText("ตอนนี้");
+    await expect(scr.locator(".ag-badge.next")).toHaveText("ถัดไป");
+    await expect(scr.locator(".agenda")).not.toContainText("อีก");
+    await expect(box.locator(".now")).not.toContainText("อีก");
+    await shot(scr, info, "กำหนดการบนจอใหญ่ ไฮไลต์รายการที่กดถึง");
+    const second = await now.locator(".ag-title").textContent();
+
+    await box.getByRole("button", { name: "◀ ก่อนหน้า" }).click();
+    await expect.poll(async () => (await live(page)).agendaCurrent).toBe(0);
+    await expect(now.locator(".ag-title")).not.toHaveText(second);
+    await reset.click();
+    await expect.poll(async () => (await live(page)).agendaCurrent).toBe(-1);
+    await expect(now).toHaveCount(0);
+    await scr.close();
+    await card(page, "จอใหญ่ฝั่งซ้าย").getByRole("button", { name: "รูปสมาชิก" }).click();
   });
 });

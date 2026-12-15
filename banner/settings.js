@@ -105,35 +105,12 @@
   };
   var SCREEN_IDS = ["main", "side1", "side2", "side3", "side4", "side5"];
 
-  /* Agenda times are "HH:MM"; an item earlier than the one before it is taken
-     as after midnight, so a schedule may run 18:00 -> 01:00. */
-  function toMin(t) {
-    var m = /^(\d{1,2})[:.](\d{2})/.exec(t || "");
-    return m ? (+m[1]) * 60 + (+m[2]) : null;
-  }
-  function timeline(items) {
-    var prev = -1, add = 0;
-    return items.map(function (it) {
-      var m = toMin(it.time);
-      if (m == null) return null;
-      if (prev >= 0 && m + add < prev) add += 1440;
-      prev = m + add;
-      return prev;
-    });
-  }
-  function agendaState(S, now) {
-    var items = S.agenda.items, mins = timeline(items);
-    var d = now || new Date();
-    var nowMin = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
-    var last = Math.max.apply(null, mins.filter(function (x) { return x != null; }).concat([-1]));
-    if (last >= 1440 && nowMin + 1440 <= last + 180) nowMin += 1440;
-    var auto = -1;
-    mins.forEach(function (m, i) { if (m != null && m <= nowMin) auto = i; });
-    var forced = +S.live.agendaCurrent;
-    var cur = forced >= 0 && forced < items.length ? forced : auto;
-    var next = cur + 1 < items.length ? cur + 1 : -1;
-    var toNext = next >= 0 && mins[next] != null ? Math.ceil(mins[next] - nowMin) : null;
-    return { cur: cur, next: next, auto: auto, toNext: toNext > 0 ? toNext : null, manual: forced >= 0 };
+  /* The on-site schedule never runs on time, so "now" is only what the
+     operator has pressed to (live.agendaCurrent); -1 means not started yet. */
+  function agendaState(S) {
+    var items = S.agenda.items, forced = +S.live.agendaCurrent;
+    var cur = forced >= 0 && forced < items.length ? forced : -1;
+    return { cur: cur, next: cur + 1 < items.length ? cur + 1 : -1 };
   }
 
   var ROLES = [

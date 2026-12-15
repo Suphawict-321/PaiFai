@@ -467,35 +467,24 @@
     var f = T.frame;
     css(el("div", "team-label", parent), { background: "linear-gradient(90deg, " + f[0] + ", " + f[1] + ", " + f[2] + ")" }).textContent = str;
   }
-  function fmtMin(m) {
-    if (m < 60) return m + " นาที";
-    return Math.floor(m / 60) + " ชม." + (m % 60 ? " " + (m % 60) + " นาที" : "");
-  }
-
-  /* agenda list; redraws itself so "now" follows the clock */
+  /* agenda list; a press in the admin republishes settings, which rebuilds it */
   function buildAgenda(parent, T, rows) {
     var box = el("div", "agenda", parent);
     box.style.setProperty("--now-bg", "linear-gradient(90deg, " + T.frame[0] + "66, " + T.frame[1] + "55)");
     box.style.setProperty("--now-glow", T.frame[0] + "66");
-    function draw() {
-      box.innerHTML = "";
-      var items = S.agenda.items, st = BS.agendaState(S);
-      if (!items.length) { el("div", "ag-empty", box).textContent = "ยังไม่มีกำหนดการ"; return; }
-      var start = Math.max(0, Math.min(Math.max(st.cur, 0) - 1, items.length - rows));
-      items.slice(start, start + rows).forEach(function (it, k) {
-        var i = start + k;
-        var row = el("div", "ag-row" + (i === st.cur ? " now" : i < st.cur ? " past" : ""), box);
-        el("div", "ag-time", row).textContent = it.time || "";
-        var body = el("div", "ag-body", row);
-        el("div", "ag-title", body).textContent = it.title || "";
-        if (it.note) el("div", "ag-note", body).textContent = it.note;
-        if (i === st.cur) el("div", "ag-badge", row).textContent = "ตอนนี้";
-        else if (i === st.next) el("div", "ag-badge next", row).textContent = st.toNext ? "อีก " + fmtMin(st.toNext) : "ถัดไป";
-      });
-    }
-    draw();
-    timers.push(setInterval(draw, 20000));
-    return box;
+    var items = S.agenda.items, st = BS.agendaState(S);
+    if (!items.length) { el("div", "ag-empty", box).textContent = "ยังไม่มีกำหนดการ"; return; }
+    var start = Math.max(0, Math.min(Math.max(st.cur, 0) - 1, items.length - rows));
+    items.slice(start, start + rows).forEach(function (it, k) {
+      var i = start + k;
+      var row = el("div", "ag-row" + (i === st.cur ? " now" : i < st.cur ? " past" : ""), box);
+      el("div", "ag-time", row).textContent = it.time || "";
+      var body = el("div", "ag-body", row);
+      el("div", "ag-title", body).textContent = it.title || "";
+      if (it.note) el("div", "ag-note", body).textContent = it.note;
+      if (i === st.cur) el("div", "ag-badge", row).textContent = "ตอนนี้";
+      else if (i === st.next) el("div", "ag-badge next", row).textContent = "ถัดไป";
+    });
   }
 
   function memberCard(parent, width, nameH) {

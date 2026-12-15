@@ -21,7 +21,7 @@ test.describe("กำหนดการ", () => {
     await rows.nth(1).getByTitle("ตั้งเป็นรายการปัจจุบัน (ขึ้นจอทันที)").click();
     await expect.poll(async () => (await settings(page)).live.agendaCurrent).toBe(1);
     await expect(rows.nth(1)).toHaveClass(/cur/);
-    await card(page, "ตอนนี้").getByRole("button", { name: "ตามเวลา" }).click();
+    await card(page, "ตอนนี้").getByRole("button", { name: "ยังไม่เริ่ม" }).click();
     await expect.poll(async () => (await settings(page)).live.agendaCurrent).toBe(-1);
 
     await publish(page);
